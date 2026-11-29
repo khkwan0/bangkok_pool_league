@@ -2,6 +2,7 @@ import {
   availabilityPrompt,
   refreshAvailability,
   subscribeAvailability,
+  subscribeAvailabilityLive,
   writeAvailabilityPrompt,
   type AvailabilityPrompt,
   type AvailabilityStatus,
@@ -26,12 +27,33 @@ import {
 } from 'react-native'
 import {useTranslation} from 'react-i18next'
 import {useFocusEffect} from 'expo-router'
+import Ionicons from '@expo/vector-icons/Ionicons'
 
 type RosterPerson = {id: number; name: string; note: string | null}
 type Roster = {
   in: RosterPerson[]
   out: RosterPerson[]
   pending: RosterPerson[]
+}
+
+function placePerson(
+  roster: Roster,
+  person: {id: number; name: string; status: AvailabilityStatus; note: string | null},
+): Roster {
+  const without = (people: RosterPerson[]) => people.filter(row => row.id !== person.id)
+  const next: Roster = {
+    in: without(roster.in),
+    out: without(roster.out),
+    pending: without(roster.pending),
+  }
+  const row = {
+    id: person.id,
+    name: person.name,
+    note: person.status === 'out' ? person.note : null,
+  }
+  if (person.status === 'in') next.in.push(row)
+  else next.out.push(row)
+  return next
 }
 
 function weekdayLabel(date: string | undefined, locale: string) {
@@ -85,6 +107,15 @@ export function MatchAvailability({
   const [reminded, setReminded] = React.useState(false)
 
   React.useEffect(() => subscribeAvailability(() => bump(n => n + 1)), [])
+
+  React.useEffect(
+    () =>
+      subscribeAvailabilityLive(notice => {
+        if (notice.matchId !== matchId) return
+        setRoster(current => (current ? placePerson(current, notice.person) : current))
+      }),
+    [matchId],
+  )
 
   useFocusEffect(
     React.useCallback(() => {
@@ -185,39 +216,61 @@ export function MatchAvailability({
             accessibilityRole="button"
             disabled={saving}
             onPress={() => choose('in')}
-            style={({pressed}) => [
-              styles.choice,
-              {
+            style={({pressed}) => ({
+              opacity: saving ? 0.6 : pressed ? 0.85 : 1,
+            })}>
+            <View
+              style={{
                 backgroundColor: accent,
-                opacity: saving ? 0.6 : pressed ? 0.85 : 1,
-              },
-            ]}>
-            <Text style={styles.choiceOn}>{t('availability_in')}</Text>
+                borderColor: '#0F172A',
+                borderWidth: 2,
+                borderRadius: 999,
+                minHeight: 48,
+                paddingHorizontal: 22,
+                paddingVertical: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={styles.choiceOn}>{t('availability_in')}</Text>
+            </View>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             disabled={saving}
             onPress={() => choose('out')}
-            style={({pressed}) => [
-              styles.choice,
-              styles.choiceGhost,
-              {
-                borderColor: accent,
-                opacity: saving ? 0.6 : pressed ? 0.85 : 1,
-              },
-            ]}>
-            <Text style={[styles.choiceGhostText, {color: accent}]}>
-              {t('availability_out')}
-            </Text>
+            style={({pressed}) => ({
+              opacity: saving ? 0.6 : pressed ? 0.85 : 1,
+            })}>
+            <View
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderColor: '#0F172A',
+                borderWidth: 2,
+                borderRadius: 999,
+                minHeight: 48,
+                paddingHorizontal: 22,
+                paddingVertical: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={[styles.choiceGhostText, {color: '#0F172A'}]}>
+                {t('availability_out')}
+              </Text>
+            </View>
           </Pressable>
         </View>
       ) : (
         <View style={styles.answeredRow}>
-          <Text style={[styles.answered, {color: textColor}]}>
-            {prompt.mine === 'in'
-              ? t('availability_you_in')
-              : t('availability_you_out')}
-          </Text>
+          <View style={styles.answeredLabel}>
+            {prompt.mine === 'in' ? (
+              <Ionicons name="checkmark-circle" size={22} color="#16A34A" />
+            ) : null}
+            <Text style={[styles.answered, {color: textColor}]}>
+              {prompt.mine === 'in'
+                ? t('availability_you_in')
+                : t('availability_you_out')}
+            </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
             onPress={() => setEditing(true)}
@@ -291,14 +344,23 @@ export function MatchAvailability({
                       ) : (
                         people.map(person => (
                           <View key={person.id} style={styles.personBlock}>
-                            <Text style={[styles.person, {color: textColor}]}>
-                              {person.name}
-                            </Text>
-                            {person.note ? (
-                              <Text style={[styles.personNote, {color: mutedColor}]}>
-                                {person.note}
-                              </Text>
+                            {section.key === 'in' ? (
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={18}
+                                color="#16A34A"
+                              />
                             ) : null}
+                            <View style={styles.personText}>
+                              <Text style={[styles.person, {color: textColor}]}>
+                                {person.name}
+                              </Text>
+                              {person.note ? (
+                                <Text style={[styles.personNote, {color: mutedColor}]}>
+                                  {person.note}
+                                </Text>
+                              ) : null}
+                            </View>
                           </View>
                         ))
                       )}
@@ -353,27 +415,26 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
   },
   choice: {
-    flex: 1,
-    borderRadius: 12,
-    minHeight: 42,
+    borderRadius: 999,
+    borderWidth: 2,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
   },
   choiceOn: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
-  choiceGhost: {
-    borderWidth: 1.5,
-    backgroundColor: 'transparent',
-  },
   choiceGhostText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   answeredRow: {
@@ -381,6 +442,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  answeredLabel: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   answered: {
     fontSize: 15,
@@ -392,11 +459,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   note: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 15,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 52,
+    fontSize: 17,
   },
   counts: {
     fontSize: 14,
@@ -433,7 +501,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   personBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingVertical: 3,
+  },
+  personText: {
+    flex: 1,
   },
   person: {
     fontSize: 16,
