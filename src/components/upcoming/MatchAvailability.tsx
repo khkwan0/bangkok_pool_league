@@ -127,9 +127,9 @@ export function MatchAvailability({
   const prompt = availabilityPrompt(matchId)
 
   React.useEffect(() => {
-    setNote(prompt?.note ?? '')
-    if (!prompt?.mine) setEditing(true)
-  }, [prompt?.matchId, prompt?.mine, prompt?.note])
+    if (!prompt) return
+    setNote(prompt.note ?? '')
+  }, [prompt, prompt?.matchId, prompt?.mine, prompt?.note])
 
   if (!userId || !prompt) return null
 

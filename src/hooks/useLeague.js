@@ -232,13 +232,18 @@ export const useLeague = () => {
     }
   }
 
-  const GetPlayerTeamsForSeason = async (playerId, season) => {
+  const GetPlayerTeamsForSeason = async (playerId, season, options = {}) => {
     try {
       if (!playerId) return []
-      const qs =
-        season != null && season !== ''
-          ? `?season=${encodeURIComponent(String(season))}`
-          : ''
+      const params = new URLSearchParams()
+      if (season != null && season !== '') {
+        params.set('season', String(season))
+      }
+      if (options.includeInactive) params.set('includeInactive', '1')
+      if (String(season) === 'all' && scope) {
+        params.set('scope', scope)
+      }
+      const qs = params.toString() ? `?${params.toString()}` : ''
       const res = await Get(`/player/${playerId}/teams${qs}`)
       if (res?.status === 'ok' && Array.isArray(res.data)) {
         return res.data
