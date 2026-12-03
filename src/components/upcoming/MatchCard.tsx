@@ -258,7 +258,7 @@ export default function MatchCard({
   embedded?: boolean
   /** Route for the scoresheet Link (Settings stack needs its own path). */
   scoresheetPathname?: string
-  /** Home list only. Asks whether this player can make the next match. */
+  /** Asks whether this player can make the next match. */
   showAvailability?: boolean
 }) {
   const router = useRouter()

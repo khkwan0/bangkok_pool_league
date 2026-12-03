@@ -337,7 +337,7 @@ export default function MatchCardOld({
   scoresheetPathname?: string
   /** Narrower tile for the home matches grid. */
   compact?: boolean
-  /** Home list only. Asks whether this player can make the next match. */
+  /** Asks whether this player can make the next match. */
   showAvailability?: boolean
 }) {
   const router = useRouter()
@@ -1102,7 +1102,7 @@ export default function MatchCardOld({
           </>
         ) : null}
 
-        {showAvailability && !compact ? (
+        {showAvailability ? (
           <MatchAvailability
             matchId={Number(matchInfo.match_id) || 0}
             date={matchInfo.date}

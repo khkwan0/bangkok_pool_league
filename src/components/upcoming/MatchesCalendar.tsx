@@ -777,6 +777,7 @@ function DayMatchCard({
         handlePress={onOpenMatch}
         embedded
         scoresheetPathname={scoresheetPathname}
+        showAvailability
       />
     )
   }
@@ -786,6 +787,7 @@ function DayMatchCard({
       idx={index}
       handlePress={onOpenMatch}
       scoresheetPathname={scoresheetPathname}
+      showAvailability
     />
   )
 }

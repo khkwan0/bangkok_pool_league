@@ -388,7 +388,7 @@ export default function UpcomingMatches(props: any) {
             idx={index}
             handlePress={HandlePress}
             compact={useMatchGrid}
-            showAvailability={!useMatchGrid}
+            showAvailability
           />
         )
         if (!useMatchGrid) return card
