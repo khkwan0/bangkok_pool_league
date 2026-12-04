@@ -2,6 +2,7 @@ import {useNetwork} from '@/hooks/useNetwork'
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useStatsScope} from '@/context/StatsScopeContext'
 import {isMiniCompetition} from '@/types/competition'
+import i18n from '@/i18n'
 
 export const useLeague = () => {
   const {Get, Post} = useNetwork()
@@ -623,7 +624,16 @@ export const useLeague = () => {
 
   const GetRules = async () => {
     try {
-      const res = await Get('/rules')
+      const lang = String(i18n.language || 'en').trim().toLowerCase()
+      const locale =
+        lang === 'th' || lang.startsWith('th-')
+          ? 'th'
+          : lang === 'zh' || lang.startsWith('zh-')
+            ? 'zh'
+            : lang === 'ja' || lang.startsWith('ja-')
+              ? 'ja'
+              : 'en'
+      const res = await Get(`/rules?locale=${locale}`)
       return res
     } catch (e) {
       console.log(e)
