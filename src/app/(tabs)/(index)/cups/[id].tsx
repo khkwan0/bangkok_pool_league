@@ -3,8 +3,14 @@ import BracketTree, {
   type BracketTreeStage,
 } from '@/components/cups/BracketTree'
 import {CupStructureTable, type CupStructureTableData} from '@/components/cups/CupStructureTable'
+import {
+  TeamCupResults,
+  type TeamCupEntry,
+  type TeamCupMatch,
+} from '@/components/cups/TeamCupResults'
 import {ThemedText as Text} from '@/components/ThemedText'
 import {ThemedView as View} from '@/components/ThemedView'
+import {useLeagueContext} from '@/context/LeagueContext'
 import {useLeague} from '@/hooks'
 import {useTournaments} from '@/hooks/useTournaments'
 import {useLocalSearchParams, useRouter} from 'expo-router'
@@ -36,10 +42,14 @@ export default function CupBracketScreen() {
   const apiRef = React.useRef(api)
   apiRef.current = api
   const league = useLeague()
+  const {state} = useLeagueContext()
+  const userId = Number(state.user?.id || 0)
   const router = useRouter()
   const isDark = useColorScheme() === 'dark'
   const [name, setName] = React.useState('')
   const [status, setStatus] = React.useState('')
+  const [presetKey, setPresetKey] = React.useState<string | null>(null)
+  const [paths, setPaths] = React.useState<TeamCupEntry[]>([])
   const [stages, setStages] = React.useState<BracketTreeStage[]>([])
   const [completed, setCompleted] = React.useState<CompletedMatch[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -55,11 +65,15 @@ export default function CupBracketScreen() {
 
   const load = React.useCallback(async () => {
     if (!tournamentId) return
-    const [signupRes, bracketRes, completedRes, structureRes] = await Promise.all([
+    const [signupRes, bracketRes, completedRes, structureRes, pathRes] =
+      await Promise.all([
       apiRef.current.getSignupStatus(tournamentId).catch(() => null),
       apiRef.current.getBracket(tournamentId).catch(() => null),
       apiRef.current.getCompletedMatches(tournamentId).catch(() => null),
       apiRef.current.getStructure(tournamentId).catch(() => null),
+      userId
+        ? apiRef.current.getMyCupPath(tournamentId).catch(() => null)
+        : Promise.resolve(null),
     ])
     if (signupRes?.status === 'ok') {
       setName(signupRes.tournament?.name ?? '')
@@ -76,9 +90,16 @@ export default function CupBracketScreen() {
     if (bracketRes?.status === 'ok') {
       setName(bracketRes.tournament?.name ?? '')
       setStatus(bracketRes.tournament?.status ?? '')
+      setPresetKey(bracketRes.tournament?.preset_key ?? null)
       setStages(Array.isArray(bracketRes.stages) ? bracketRes.stages : [])
     } else {
+      setPresetKey(null)
       setStages([])
+    }
+    if (pathRes?.status === 'ok' && Array.isArray(pathRes.entries)) {
+      setPaths(pathRes.entries)
+    } else {
+      setPaths([])
     }
     if (completedRes?.status === 'ok') {
       setCompleted(
@@ -92,7 +113,7 @@ export default function CupBracketScreen() {
     } else {
       setStructure(null)
     }
-  }, [tournamentId])
+  }, [tournamentId, userId])
 
   React.useEffect(() => {
     let cancelled = false
@@ -196,6 +217,7 @@ export default function CupBracketScreen() {
     !isDraftOpen &&
     stages.length === 0 &&
     completed.length === 0 &&
+    paths.length === 0 &&
     !structure
 
   return (
@@ -209,6 +231,21 @@ export default function CupBracketScreen() {
         {(status || 'unknown').replace(/_/g, ' ')}
         {entryCount != null ? ` · ${entryCount} entries` : ''}
       </Text>
+
+      <TeamCupResults
+        entries={paths}
+        openingId={openingId}
+        onOpenMatch={(match: TeamCupMatch) =>
+          openMatch({
+            match_id: match.match_id,
+            home_team_id: match.home_team_id,
+            away_team_id: match.away_team_id,
+            home_tournament_team_id: match.home_tournament_team_id,
+            away_tournament_team_id: match.away_tournament_team_id,
+            status_id: match.status_id,
+          })
+        }
+      />
 
       {isDraftOpen ? (
         <View
@@ -260,6 +297,7 @@ export default function CupBracketScreen() {
 
       <BracketTree
         stages={stages}
+        presetKey={presetKey}
         onMatchPress={openMatch}
         openingId={openingId}
       />
