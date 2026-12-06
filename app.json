@@ -27,7 +27,8 @@
         "LSApplicationCategoryType": "public.app-category.sports",
         "UIBackgroundModes": ["fetch", "remote-notification"],
         "NSCameraUsageDescription": "Allow $(PRODUCT_NAME) to access your camera",
-        "NSMicrophoneUsageDescription": "Bangkok Pool League uses the microphone so you can record and send a voice message in a chat. For example, you can hold the microphone button in a conversation and send a voice note to another player or a group.",
+        "NSMicrophoneUsageDescription": "Bangkok Pool League uses the microphone so you can record voice messages or convert speech to text in chat.",
+        "NSSpeechRecognitionUsageDescription": "Bangkok Pool League uses speech recognition so you can dictate messages.",
         "NSPhotoLibraryUsageDescription": "Allow $(PRODUCT_NAME) to access your photos",
         "LSApplicationQueriesSchemes": ["lineauth2"],
         "CFBundleURLTypes": [
@@ -133,14 +134,14 @@
         {
           "photosPermission": "Allow $(PRODUCT_NAME) to access your photos",
           "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera",
-          "microphonePermission": "Bangkok Pool League uses the microphone so you can record and send a voice message in a chat. For example, you can hold the microphone button in a conversation and send a voice note to another player or a group."
+          "microphonePermission": "Bangkok Pool League uses the microphone so you can record voice messages or convert speech to text in chat."
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "Allow $(PRODUCT_NAME) to scan player QR codes",
-          "microphonePermission": "Bangkok Pool League uses the microphone so you can record and send a voice message in a chat. For example, you can hold the microphone button in a conversation and send a voice note to another player or a group.",
+          "microphonePermission": "Bangkok Pool League uses the microphone so you can record voice messages or convert speech to text in chat.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }

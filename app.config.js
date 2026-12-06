@@ -62,7 +62,17 @@ function applyEnvConfig(expo) {
     'expo-audio',
     {
       microphonePermission:
-        'Bangkok Pool League uses the microphone so you can record and send a voice message in a chat. For example, you can hold the microphone button in a conversation and send a voice note to another player or a group.',
+        'Bangkok Pool League uses the microphone so you can record voice messages or convert speech to text in chat.',
+    },
+  ])
+  plugins.push([
+    'expo-speech-recognition',
+    {
+      microphonePermission:
+        'Bangkok Pool League uses the microphone so you can convert speech to text.',
+      speechRecognitionPermission:
+        'Bangkok Pool League uses speech recognition so you can dictate messages.',
+      androidSpeechServicePackages: ['com.google.android.googlequicksearchbox'],
     },
   ])
   plugins.push(SENTRY_NODE_ENV_PLUGIN)

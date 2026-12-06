@@ -4,8 +4,16 @@ import MessageReactions, {
   summarizeReactionRows,
 } from '@/components/Messages/MessageReactions'
 import MessageLinkBody from '@/components/Messages/MessageLinkBody'
+import MessageImageGrid from '@/components/Messages/MessageImageGrid'
+import MessageSticker from '@/components/Messages/MessageSticker'
 import {GroupMemberList} from '@/components/Messages'
+import SpeechLevelMeter from '@/components/SpeechLevelMeter'
+import {useTranslation} from 'react-i18next'
 import {MessageSocketDot} from '@/components/Messages/MessageSocketStatus'
+import {
+  speechLangFromI18n,
+  useSpeechDictate,
+} from '@/hooks/useSpeechDictate'
 import * as Clipboard from 'expo-clipboard'
 import {ThemedText as Text} from '@/components/ThemedText'
 import config from '@/config'
@@ -61,7 +69,7 @@ type ChatMessage = {
   sender_nickname: string | null
   sender_profile_picture?: string | null
   staff_role?: 'captain' | 'assistant' | null
-  sticker: {image_url: string; label: string} | null
+  sticker: {image_url: string; label: string; animated?: boolean} | null
   attachments: Array<{id: number; kind: string; filename: string; url: string}>
   reply: {
     id?: number
@@ -428,17 +436,40 @@ export default function ConversationScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState('')
   const [pendingImages, setPendingImages] = useState<
-    Array<{localUri: string; mime: string; name: string}>
+    Array<{key: string; localUri: string; mime: string; name: string; progress: number | null}>
   >([])
-  const [expandedImage, setExpandedImage] = useState<string | null>(null)
   const [sendingMedia, setSendingMedia] = useState(false)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [reactFor, setReactFor] = useState<number | null>(null)
-  const [stickers, setStickers] = useState<Array<{id: number; image_url: string; label: string}>>([])
+  const {i18n} = useTranslation()
+  const [stickers, setStickers] = useState<
+    Array<{id: number; image_url: string; label: string; animated?: boolean}>
+  >([])
   const [showStickers, setShowStickers] = useState(false)
-  const [suggestions, setSuggestions] = useState<Array<{id: number; image_url: string; label: string}>>([])
-  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY)
-  const recorderState = useAudioRecorderState(audioRecorder)
+  const [suggestions, setSuggestions] = useState<
+    Array<{id: number; image_url: string; label: string; animated?: boolean}>
+  >([])
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    isMeteringEnabled: true,
+  })
+  const recorderState = useAudioRecorderState(audioRecorder, 100)
+  const [recordingMode, setRecordingMode] = useState<'voice' | null>(null)
+  const textRef = React.useRef(text)
+  React.useEffect(() => {
+    textRef.current = text
+  }, [text])
+  const {
+    listening: isDictating,
+    level: dictateLevel,
+    toggle: toggleDictate,
+    stop: stopDictate,
+  } = useSpeechDictate({
+    lang: speechLangFromI18n(i18n.language),
+    getBaseline: () => textRef.current,
+    onTranscript: setText,
+    disabled: sendingMedia || recordingMode === 'voice',
+  })
   const [token, setToken] = useState('')
   const [apiBase, setApiBase] = useState(config.apiUrl || '')
   const socketRef = React.useRef<Socket | null>(null)
@@ -690,19 +721,23 @@ export default function ConversationScreen() {
       setSuggestions([])
       return
     }
+    const lang = (i18n.language || 'en').slice(0, 2)
     const timer = setTimeout(() => {
       const base = apiBase.replace(/\/$/, '')
-      void fetch(`${base}/message/stickers?q=${encodeURIComponent(text)}&lang=en`, {
-        headers: {Authorization: `Bearer ${token}`},
-      })
+      void fetch(
+        `${base}/message/stickers?q=${encodeURIComponent(text.slice(0, 80))}&lang=${encodeURIComponent(lang)}`,
+        {
+          headers: {Authorization: `Bearer ${token}`},
+        },
+      )
         .then(res => res.json())
         .then(data => {
           if (data.status === 'ok') setSuggestions(data.data)
         })
         .catch(() => undefined)
-    }, 250)
+    }, 160)
     return () => clearTimeout(timer)
-  }, [text, showStickers, token, apiBase])
+  }, [text, showStickers, token, apiBase, i18n.language])
 
   useEffect(() => {
     void load({markRead: true})
@@ -835,20 +870,45 @@ export default function ConversationScreen() {
     let attachmentIds = extra?.attachmentIds || []
     if (!extra?.stickerId && !attachmentIds.length && pendingImages.length > 0) {
       setSendingMedia(true)
+      setPendingImages(current =>
+        current.map(row => ({...row, progress: row.progress == null ? 0 : row.progress})),
+      )
       try {
         const uploadedIds: number[] = []
         for (const pending of pendingImages) {
+          setPendingImages(current =>
+            current.map(row =>
+              row.key === pending.key ? {...row, progress: 0} : row,
+            ),
+          )
           const uploaded = await account.UploadChatFile(
             pending.localUri,
             pending.name,
             pending.mime,
+            (ratio: number) => {
+              setPendingImages(current =>
+                current.map(row =>
+                  row.key === pending.key ? {...row, progress: ratio} : row,
+                ),
+              )
+            },
           )
           const id = uploaded?.data?.[0]?.id
           if (uploaded?.status !== 'ok' || !id) {
             Alert.alert('Could not upload photo')
+            setPendingImages(current =>
+              current.map(row =>
+                row.key === pending.key ? {...row, progress: null} : row,
+              ),
+            )
             return
           }
           uploadedIds.push(id)
+          setPendingImages(current =>
+            current.map(row =>
+              row.key === pending.key ? {...row, progress: 1} : row,
+            ),
+          )
         }
         attachmentIds = uploadedIds
       } finally {
@@ -919,12 +979,66 @@ export default function ConversationScreen() {
     setPendingImages(current => [
       ...current,
       ...result.assets.map((asset, index) => ({
+        key: `${asset.uri}-${Date.now()}-${index}`,
         localUri: asset.uri,
         mime: asset.mimeType || 'image/jpeg',
         name: asset.fileName || `photo-${Date.now()}-${index}.jpg`,
+        progress: null as number | null,
       })),
     ])
   }
+
+  async function ensureMicPermission() {
+    const status = await AudioModule.requestRecordingPermissionsAsync()
+    if (!status.granted) {
+      Alert.alert(
+        'Microphone needed',
+        'Allow microphone access to send a voice message.',
+      )
+      return false
+    }
+    await setAudioModeAsync({playsInSilentMode: true, allowsRecording: true})
+    return true
+  }
+
+  async function startVoiceRecording() {
+    if (sendingMedia || isDictating) return
+    if (recorderState.isRecording) {
+      await audioRecorder.stop()
+      setRecordingMode(null)
+    }
+    if (!(await ensureMicPermission())) return
+    setRecordingMode('voice')
+    await audioRecorder.prepareToRecordAsync({
+      ...RecordingPresets.HIGH_QUALITY,
+      isMeteringEnabled: true,
+    })
+    audioRecorder.record()
+  }
+
+  async function finishVoiceMessage() {
+    await audioRecorder.stop()
+    setRecordingMode(null)
+    const uri = audioRecorder.uri
+    if (!uri) return
+    const uploaded = await account.UploadChatFile(uri, 'voice.m4a', 'audio/mp4')
+    if (uploaded?.status === 'ok') {
+      await send({
+        attachmentIds: uploaded.data.map((file: {id: number}) => file.id),
+        body: '',
+      })
+    }
+  }
+
+  const isVoiceRecording =
+    recordingMode === 'voice' && recorderState.isRecording
+  const inputLevel = (() => {
+    if (isDictating) return dictateLevel
+    if (!isVoiceRecording) return 0
+    const db = recorderState.metering
+    if (db == null || !Number.isFinite(db)) return 0.15
+    return Math.max(0, Math.min(1, (db + 55) / 55))
+  })()
 
   const headers = token ? {Authorization: `Bearer ${token}`} : undefined
   const iconColor = colors.muted
@@ -1224,14 +1338,31 @@ export default function ConversationScreen() {
                   }}
                   delayLongPress={350}>
                   <Box
-                    style={{
-                      backgroundColor: mine ? colors.mine : colors.card,
-                      borderRadius: 14,
-                      borderWidth: mine ? 0 : 1,
-                      borderColor: colors.line,
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                    }}>
+                    style={(() => {
+                      const stickerOnly =
+                        Boolean(item.sticker) &&
+                        !item.message &&
+                        !(item.attachments || []).length &&
+                        !item.link_preview &&
+                        !item.reply
+                      if (stickerOnly) {
+                        return {
+                          backgroundColor: 'transparent',
+                          borderRadius: 0,
+                          borderWidth: 0,
+                          paddingHorizontal: 0,
+                          paddingVertical: 0,
+                        }
+                      }
+                      return {
+                        backgroundColor: mine ? colors.mine : colors.card,
+                        borderRadius: 14,
+                        borderWidth: mine ? 0 : 1,
+                        borderColor: colors.line,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                      }
+                    })()}>
                     {item.reply ? (
                       <ReplyQuote
                         name={item.reply.sender_nickname || 'Player'}
@@ -1248,43 +1379,42 @@ export default function ConversationScreen() {
                       />
                     ) : null}
                     {item.sticker ? (
-                      <Image
-                        source={{
-                          uri: mediaUrl(item.sticker.image_url, apiBase),
-                          headers,
-                        }}
-                        style={{width: 120, height: 120}}
+                      <MessageSticker
+                        uri={mediaUrl(item.sticker.image_url, apiBase)}
+                        label={item.sticker.label}
+                        animated={Boolean(item.sticker.animated)}
+                        headers={headers}
+                        size={140}
                       />
                     ) : null}
-                    {item.attachments?.map(file =>
-                      file.kind === 'image' ? (
-                        <Pressable
-                          key={file.id}
-                          onPress={() =>
-                            setExpandedImage(mediaUrl(file.url, apiBase))
-                          }>
-                          <Image
-                            source={{
+                    {(() => {
+                      const imageFiles = (item.attachments || []).filter(
+                        file => file.kind === 'image',
+                      )
+                      const otherFiles = (item.attachments || []).filter(
+                        file => file.kind !== 'image',
+                      )
+                      return (
+                        <>
+                          <MessageImageGrid
+                            images={imageFiles.map(file => ({
+                              id: file.id,
                               uri: mediaUrl(file.url, apiBase),
-                              headers,
-                            }}
-                            style={{
-                              width: 180,
-                              height: 180,
-                              borderRadius: 8,
-                              marginBottom: item.message ? 8 : 0,
-                            }}
+                            }))}
+                            headers={headers}
+                            hasCaption={Boolean(item.message)}
                           />
-                        </Pressable>
-                      ) : (
-                        <RNText key={file.id}>{file.filename}</RNText>
-                      ),
-                    )}
+                          {otherFiles.map(file => (
+                            <RNText key={file.id}>{file.filename}</RNText>
+                          ))}
+                        </>
+                      )
+                    })()}
                     {item.message ? (
                       <MessageLinkBody
                         text={item.message}
                         ink={colors.ink}
-                        accent={colors.accent}
+                        accent={colors.link}
                         muted={colors.muted}
                         card={colors.card}
                         line={colors.line}
@@ -1294,7 +1424,7 @@ export default function ConversationScreen() {
                       <MessageLinkBody
                         text=""
                         ink={colors.ink}
-                        accent={colors.accent}
+                        accent={colors.link}
                         muted={colors.muted}
                         card={colors.card}
                         line={colors.line}
@@ -1354,28 +1484,70 @@ export default function ConversationScreen() {
         }}
       />
       {suggestions.length > 0 ? (
-        <Box style={{flexDirection: 'row', paddingHorizontal: 12, backgroundColor: colors.card}}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={{
+            maxHeight: 76,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            backgroundColor: colors.card,
+          }}
+          contentContainerStyle={{
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            alignItems: 'center',
+            gap: 6,
+          }}>
           {suggestions.map(sticker => (
-            <Pressable key={sticker.id} onPress={() => void send({stickerId: sticker.id, body: ''})}>
-              <Image
-                source={{uri: mediaUrl(sticker.image_url, apiBase), headers}}
-                style={{width: 56, height: 56, margin: 4}}
-              />
-            </Pressable>
+            <MessageSticker
+              key={sticker.id}
+              uri={mediaUrl(sticker.image_url, apiBase)}
+              label={sticker.label}
+              animated={Boolean(sticker.animated)}
+              headers={headers}
+              size={64}
+              onPress={() => {
+                setText('')
+                setSuggestions([])
+                void send({stickerId: sticker.id, body: ''})
+              }}
+            />
           ))}
-        </Box>
+        </ScrollView>
       ) : null}
       {showStickers ? (
-        <Box style={{flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, backgroundColor: colors.card}}>
+        <ScrollView
+          style={{
+            maxHeight: 220,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            backgroundColor: colors.card,
+          }}
+          contentContainerStyle={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            gap: 8,
+          }}
+          keyboardShouldPersistTaps="handled">
           {stickers.map(sticker => (
-            <Pressable key={sticker.id} onPress={() => void send({stickerId: sticker.id, body: ''})}>
-              <Image
-                source={{uri: mediaUrl(sticker.image_url, apiBase), headers}}
-                style={{width: 64, height: 64, margin: 4}}
-              />
-            </Pressable>
+            <MessageSticker
+              key={sticker.id}
+              uri={mediaUrl(sticker.image_url, apiBase)}
+              label={sticker.label}
+              animated={Boolean(sticker.animated)}
+              headers={headers}
+              size={72}
+              onPress={() => {
+                setShowStickers(false)
+                void send({stickerId: sticker.id, body: ''})
+              }}
+            />
           ))}
-        </Box>
+        </ScrollView>
       ) : null}
       <Box style={{paddingBottom: composerBottomPad, backgroundColor: colors.card}}>
       {detail?.speak_muted ? (
@@ -1463,65 +1635,133 @@ export default function ConversationScreen() {
           </Box>
         ) : null}
         {pendingImages.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{marginBottom: 8}}
-            contentContainerStyle={{gap: 8, paddingVertical: 2}}>
-            {pendingImages.map(pending => (
-              <Box key={pending.localUri} style={{position: 'relative'}}>
-                <Image
-                  source={{uri: pending.localUri}}
-                  style={{width: 72, height: 72, borderRadius: 10}}
-                />
-                <Pressable
-                  onPress={() =>
-                    setPendingImages(current =>
-                      current.filter(row => row.localUri !== pending.localUri),
-                    )
-                  }
-                  hitSlop={8}
+          <Box
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginBottom: 8,
+            }}>
+            {pendingImages.map(pending => {
+              const uploading = pending.progress != null
+              const pct = Math.round((pending.progress || 0) * 100)
+              return (
+                <Box
+                  key={pending.key}
                   style={{
-                    position: 'absolute',
-                    top: -6,
-                    right: -6,
-                    width: 22,
-                    height: 22,
-                    borderRadius: 11,
-                    backgroundColor: colors.ink,
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    position: 'relative',
+                    width: 64,
+                    height: 64,
+                    borderRadius: 10,
+                    overflow: 'hidden',
                   }}>
-                  <Ionicons name="close" size={14} color={colors.page} />
-                </Pressable>
-              </Box>
-            ))}
-          </ScrollView>
+                  <Image
+                    source={{uri: pending.localUri}}
+                    style={{width: 64, height: 64}}
+                  />
+                  {uploading ? (
+                    <Box
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(15,23,42,0.45)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <RNText
+                        style={{
+                          marginTop: 4,
+                          color: '#fff',
+                          fontSize: 10,
+                          fontWeight: '700',
+                        }}>
+                        {`${pct}%`}
+                      </RNText>
+                      <Box
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 3,
+                          backgroundColor: 'rgba(255,255,255,0.25)',
+                        }}>
+                        <Box
+                          style={{
+                            width: `${pct}%`,
+                            height: 3,
+                            backgroundColor: colors.accent,
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  ) : (
+                    <Pressable
+                      onPress={() =>
+                        setPendingImages(current =>
+                          current.filter(row => row.key !== pending.key),
+                        )
+                      }
+                      hitSlop={8}
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        right: 2,
+                        width: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        backgroundColor: colors.ink,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <Ionicons name="close" size={12} color={colors.page} />
+                    </Pressable>
+                  )}
+                </Box>
+              )
+            })}
+          </Box>
+        ) : null}
+        {isDictating || isVoiceRecording ? (
+          <SpeechLevelMeter
+            level={inputLevel}
+            activeColor={colors.accent}
+            idleColor={colors.line}
+            label={
+              isDictating
+                ? 'Listening — speak now, then tap stop'
+                : 'Recording voice message'
+            }
+            LabelComponent={Text}
+          />
         ) : null}
         <Box style={{flexDirection: 'row', alignItems: 'flex-end', gap: 4}}>
         <TouchableOpacity
-          onPress={async () => {
-            if (recorderState.isRecording) {
-              await audioRecorder.stop()
-              const uri = audioRecorder.uri
-              if (!uri) return
-              const uploaded = await account.UploadChatFile(uri, 'voice.m4a', 'audio/mp4')
-              if (uploaded?.status === 'ok') {
-                await send({
-                  attachmentIds: uploaded.data.map((file: {id: number}) => file.id),
-                  body: '',
-                })
-              }
+          accessibilityLabel="Voice message"
+          disabled={isDictating}
+          onPress={() => {
+            if (isVoiceRecording) {
+              void finishVoiceMessage()
               return
             }
-            await audioRecorder.prepareToRecordAsync()
-            audioRecorder.record()
+            stopDictate()
+            void startVoiceRecording()
           }}
-          style={{width: 36, height: 36, alignItems: 'center', justifyContent: 'center'}}>
+          style={{
+            width: 36,
+            height: 36,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: isDictating ? 0.4 : 1,
+          }}>
           <Ionicons
-            name={recorderState.isRecording ? 'stop' : 'mic-outline'}
+            name={isVoiceRecording ? 'stop' : 'mic-outline'}
             size={22}
-            color={recorderState.isRecording ? colors.accent : iconColor}
+            color={isVoiceRecording ? colors.accent : iconColor}
           />
         </TouchableOpacity>
         <TouchableOpacity
@@ -1547,13 +1787,34 @@ export default function ConversationScreen() {
           style={{width: 36, height: 36, alignItems: 'center', justifyContent: 'center'}}>
           <Ionicons name="happy-outline" size={22} color={showStickers ? colors.accent : iconColor} />
         </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityLabel="Voice typing"
+          disabled={isVoiceRecording}
+          onPress={() => {
+            void toggleDictate()
+          }}
+          style={{
+            width: 36,
+            height: 36,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: isVoiceRecording ? 0.4 : 1,
+          }}>
+          <Ionicons
+            name={isDictating ? 'stop-circle' : 'chatbubble-ellipses-outline'}
+            size={22}
+            color={isDictating ? colors.accent : iconColor}
+          />
+        </TouchableOpacity>
         <TextInput
           value={text}
           onChangeText={value => {
             setText(value)
             socketRef.current?.emit('conversation-typing', {conversationId, typing: true})
           }}
-          placeholder="Enter a message"
+          placeholder={
+            isDictating ? 'Listening… tap stop when done' : 'Enter a message'
+          }
           placeholderTextColor={colors.muted}
           multiline
           numberOfLines={3}
@@ -1564,7 +1825,7 @@ export default function ConversationScreen() {
             minHeight: 66,
             maxHeight: 66,
             borderWidth: 1,
-            borderColor: colors.line,
+            borderColor: isDictating ? colors.accent : colors.line,
             borderRadius: 8,
             paddingHorizontal: 12,
             paddingTop: 8,
@@ -1575,7 +1836,7 @@ export default function ConversationScreen() {
         />
         <TouchableOpacity
           onPress={() => void send()}
-          disabled={sendingMedia}
+          disabled={sendingMedia || isDictating}
           style={{
             width: 36,
             height: 36,
@@ -1583,7 +1844,7 @@ export default function ConversationScreen() {
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: colors.accent,
-            opacity: sendingMedia ? 0.6 : 1,
+            opacity: sendingMedia || isDictating ? 0.6 : 1,
           }}>
           {sendingMedia ? (
             <ActivityIndicator size="small" color="#fff" />
@@ -1596,29 +1857,6 @@ export default function ConversationScreen() {
       )}
       </Box>
     </Box>
-    <Modal
-      visible={Boolean(expandedImage)}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setExpandedImage(null)}>
-      <Pressable
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(15,23,42,0.92)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: 16,
-        }}
-        onPress={() => setExpandedImage(null)}>
-        {expandedImage ? (
-          <Image
-            source={{uri: expandedImage, headers}}
-            style={{width: '100%', height: '80%'}}
-            resizeMode="contain"
-          />
-        ) : null}
-      </Pressable>
-    </Modal>
     <GroupMemberList
       open={membersOpen}
       title={detail?.title || title}

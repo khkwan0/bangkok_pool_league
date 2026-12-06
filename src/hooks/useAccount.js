@@ -550,7 +550,7 @@ export const useAccount = () => {
     }
   }
 
-  async function UploadChatFile(uri, name, mime) {
+  async function UploadChatFile(uri, name, mime, onProgress) {
     try {
       const token = await AsyncStorage.getItem('jwt')
       if (!token || !uri) return {status: 'error'}
@@ -576,22 +576,93 @@ export const useAccount = () => {
       }
       const data = new FormData()
       data.append('file', new File(uploadUri))
-      const res = await fetch(apiDomain + '/message/attachments', {
+      const headers = {
+        ...leagueRequestHeaders(),
+        Authorization: 'Bearer ' + token,
+      }
+      if (typeof onProgress !== 'function') {
+        const res = await fetch(apiDomain + '/message/attachments', {
+          method: 'POST',
+          body: data,
+          headers,
+        })
+        const json = await res.json().catch(() => ({status: 'error'}))
+        if (!res.ok && !json?.status) {
+          return {status: 'error', error: json?.error || 'request_failed'}
+        }
+        return json
+      }
+      onProgress(0)
+      return await new Promise(resolve => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', apiDomain + '/message/attachments')
+        Object.entries(headers).forEach(([key, value]) => {
+          if (value != null && value !== '') xhr.setRequestHeader(key, String(value))
+        })
+        xhr.upload.onprogress = event => {
+          if (!event.lengthComputable) return
+          onProgress(Math.max(0, Math.min(1, event.loaded / event.total)))
+        }
+        xhr.onload = () => {
+          try {
+            const json = JSON.parse(xhr.responseText || '{}')
+            if (xhr.status >= 200 && xhr.status < 300) {
+              onProgress(1)
+              resolve(json)
+              return
+            }
+            resolve({
+              status: 'error',
+              error: json?.error || 'request_failed',
+            })
+          } catch {
+            resolve({status: 'error'})
+          }
+        }
+        xhr.onerror = () => resolve({status: 'error'})
+        xhr.send(data)
+      })
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function TranscribeChatAudio(uri, name = 'voice.m4a', mime = 'audio/mp4') {
+    try {
+      const token = await AsyncStorage.getItem('jwt')
+      if (!token || !uri) return {status: 'error', error: 'missing_audio'}
+      let apiDomain = (config.apiUrl || '').replace(/\/$/, '')
+      try {
+        const saved = await AsyncStorage.getItem('api_url')
+        if (saved && saved.trim()) apiDomain = saved.replace(/\/$/, '')
+      } catch {
+        // ignore
+      }
+      const data = new FormData()
+      // Same upload path as voice-note attachments (proven working).
+      data.append('file', new File(uri), name || 'voice.m4a')
+      const headers = {
+        ...leagueRequestHeaders(),
+        Authorization: 'Bearer ' + token,
+      }
+      const res = await fetch(apiDomain + '/message/transcribe', {
         method: 'POST',
         body: data,
-        headers: {
-          ...leagueRequestHeaders(),
-          Authorization: 'Bearer ' + token,
-        },
+        headers,
       })
       const json = await res.json().catch(() => ({status: 'error'}))
-      if (!res.ok && !json?.status) {
-        return {status: 'error', error: json?.error || 'request_failed'}
+      if (!res.ok) {
+        return {
+          status: 'error',
+          error: json?.error || 'request_failed',
+          detail: json?.detail,
+        }
       }
       return json
     } catch (e) {
       console.log(e)
-      return {status: 'error'}
+      return {status: 'error', error: 'request_failed'}
     }
   }
 
@@ -906,6 +977,7 @@ export const useAccount = () => {
     BlockPlayer,
     UnblockPlayer,
     UploadChatFile,
+    TranscribeChatAudio,
     GetMessageThreads,
     GetMessages,
     GetMessageHistory,

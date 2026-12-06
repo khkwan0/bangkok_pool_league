@@ -14,5 +14,7 @@ export function useChatColors() {
     line: dark ? '#334155' : '#e2e8f0',
     mine: dark ? '#1a3058' : '#e7eef8',
     accent: CHAT_ACCENT,
+    // Brighter than league accent so URLs stay readable on dark bubbles.
+    link: dark ? '#7dd3fc' : CHAT_ACCENT,
   }
 }
