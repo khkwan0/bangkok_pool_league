@@ -71,7 +71,12 @@ type ChatMessage = {
   sender_nickname: string | null
   sender_profile_picture?: string | null
   staff_role?: 'captain' | 'assistant' | null
-  sticker: {image_url: string; label: string; animated?: boolean} | null
+  sticker: {
+    image_url: string
+    key?: string | null
+    label: string
+    animated?: boolean
+  } | null
   attachments: Array<{id: number; kind: string; filename: string; url: string}>
   reply: {
     id?: number
@@ -445,11 +450,23 @@ export default function ConversationScreen() {
   const [reactFor, setReactFor] = useState<number | null>(null)
   const {i18n} = useTranslation()
   const [stickers, setStickers] = useState<
-    Array<{id: number; image_url: string; label: string; animated?: boolean}>
+    Array<{
+      id: number
+      image_url: string
+      key?: string | null
+      label: string
+      animated?: boolean
+    }>
   >([])
   const [showStickers, setShowStickers] = useState(false)
   const [suggestions, setSuggestions] = useState<
-    Array<{id: number; image_url: string; label: string; animated?: boolean}>
+    Array<{
+      id: number
+      image_url: string
+      key?: string | null
+      label: string
+      animated?: boolean
+    }>
   >([])
   const audioRecorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
@@ -1383,6 +1400,7 @@ export default function ConversationScreen() {
                     {item.sticker ? (
                       <MessageSticker
                         uri={mediaUrl(item.sticker.image_url, apiBase)}
+                        stickerKey={item.sticker.key}
                         label={item.sticker.label}
                         animated={Boolean(item.sticker.animated)}
                         headers={headers}
@@ -1519,6 +1537,7 @@ export default function ConversationScreen() {
             <MessageSticker
               key={sticker.id}
               uri={mediaUrl(sticker.image_url, apiBase)}
+              stickerKey={sticker.key}
               label={sticker.label}
               animated={Boolean(sticker.animated)}
               headers={headers}
@@ -1552,6 +1571,7 @@ export default function ConversationScreen() {
             <MessageSticker
               key={sticker.id}
               uri={mediaUrl(sticker.image_url, apiBase)}
+              stickerKey={sticker.key}
               label={sticker.label}
               animated={Boolean(sticker.animated)}
               headers={headers}
@@ -1795,22 +1815,23 @@ export default function ConversationScreen() {
           <Box style={{flexDirection: 'row'}}>
             <TouchableOpacity
               onPress={async () => {
-                setShowStickers(value => !value)
-                if (stickers.length === 0) {
-                  const tokenValue =
-                    token || (await AsyncStorage.getItem('jwt')) || ''
-                  const base = apiBase.replace(/\/$/, '')
-                  const res = await fetch(base + '/message/stickers', {
-                    headers: {Authorization: `Bearer ${tokenValue}`},
-                  })
-                  const data = await res.json()
-                  if (data.status === 'ok') {
-                    setStickers(
-                      data.data.flatMap(
-                        (pack: {stickers: typeof stickers}) => pack.stickers,
-                      ),
-                    )
-                  }
+                const opening = !showStickers
+                setShowStickers(opening)
+                // Always refetch when opening so pack/key/art bumps show up.
+                if (!opening) return
+                const tokenValue =
+                  token || (await AsyncStorage.getItem('jwt')) || ''
+                const base = apiBase.replace(/\/$/, '')
+                const res = await fetch(base + '/message/stickers', {
+                  headers: {Authorization: `Bearer ${tokenValue}`},
+                })
+                const data = await res.json()
+                if (data.status === 'ok') {
+                  setStickers(
+                    data.data.flatMap(
+                      (pack: {stickers: typeof stickers}) => pack.stickers,
+                    ),
+                  )
                 }
               }}
               style={{
