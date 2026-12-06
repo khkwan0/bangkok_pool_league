@@ -92,15 +92,11 @@ function formatMsgTime(value?: string | null) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  // Manual 12h time. Word joiner after ":" + NBSP before AM/PM so narrow
-  // columns never break into "7:" / "39 AM".
-  let hours = date.getHours()
+  const hours = date.getHours()
   const minutes = date.getMinutes()
-  const ampm = hours >= 12 ? 'PM' : 'AM'
-  hours = hours % 12
-  if (hours === 0) hours = 12
+  const hh = hours < 10 ? `0${hours}` : String(hours)
   const mm = minutes < 10 ? `0${minutes}` : String(minutes)
-  return `${hours}:\u2060${mm}\u00A0${ampm}`
+  return `${hh}:${mm}`
 }
 
 function applyReadReceipt(
@@ -1005,12 +1001,12 @@ export default function ConversationScreen() {
               style={{
                 marginBottom: 10,
                 flexDirection: 'row',
-                alignItems: 'flex-end',
+                alignItems: 'flex-start',
                 gap: 8,
                 alignSelf: mine ? 'flex-end' : 'flex-start',
                 maxWidth: '100%',
               }}>
-              {showAvatar && !mine ? (
+              {!mine ? (
                 <StaffAvatar
                   name={item.sender_nickname || 'Player'}
                   picture={item.sender_profile_picture}
@@ -1043,7 +1039,12 @@ export default function ConversationScreen() {
                               row => row.from_player_id !== blockedId,
                             )
                             if (me) {
-                              void writeThreadCache(me, conversationId, next, detail)
+                              void writeThreadCache(
+                                me,
+                                conversationId,
+                                next,
+                                detail,
+                              )
                             }
                             return next
                           })
@@ -1053,62 +1054,76 @@ export default function ConversationScreen() {
                 />
               ) : null}
               {mine && item.kind !== 'unsent' ? (
-                <Box style={{alignItems: 'flex-end', marginBottom: 2, flexShrink: 0}}>
+                <Box
+                  style={{
+                    alignItems: 'flex-end',
+                    alignSelf: 'flex-end',
+                    marginBottom: 2,
+                    flexShrink: 0,
+                  }}>
                   {formatMsgTime(item.created_at) ? (
-                    <Text
-                      className="text-xs"
+                    <RNText
                       numberOfLines={1}
-                      style={{color: colors.muted}}>
+                      style={{fontSize: 11, color: colors.muted}}>
                       {formatMsgTime(item.created_at)}
-                    </Text>
+                    </RNText>
                   ) : null}
                   {(() => {
                     const read = readStatusParts(item, detail?.kind === 'group')
                     if (!read.label) return null
                     return (
                       <>
-                        <Text
-                          className="text-xs"
+                        <RNText
                           numberOfLines={1}
-                          style={{color: colors.muted}}>
+                          style={{fontSize: 11, color: colors.muted}}>
                           {read.label}
-                        </Text>
+                        </RNText>
                         {read.when ? (
-                          <Text
-                            className="text-xs"
+                          <RNText
                             numberOfLines={1}
-                            style={{color: colors.muted}}>
+                            style={{fontSize: 11, color: colors.muted}}>
                             {read.when}
-                          </Text>
+                          </RNText>
                         ) : null}
                       </>
                     )
                   })()}
                 </Box>
               ) : null}
-              <Box style={{maxWidth: '70%', minWidth: 0}}>
+              <Box style={{maxWidth: '70%', minWidth: 0, flexShrink: 1}}>
                 {!mine && item.sender_nickname ? (
-                  <Text className="text-xs mb-1" style={{color: colors.muted}}>
+                  <RNText
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: colors.muted,
+                      marginBottom: 4,
+                    }}>
                     {item.sender_nickname}
-                  </Text>
+                  </RNText>
                 ) : null}
-                {!mine && reactFor === item.id ? (
+                {reactFor === item.id && !mine ? (
                   <Box
                     ref={reactBarRef}
                     collapsable={false}
                     style={{marginBottom: 6}}
                     onLayout={() => {
-                      reactBarRef.current?.measureInWindow?.((x, y, width, height) => {
-                        reactBarFrame.current = {x, y, width, height}
-                      })
+                      reactBarRef.current?.measureInWindow?.(
+                        (x, y, width, height) => {
+                          reactBarFrame.current = {x, y, width, height}
+                        },
+                      )
                     }}>
                     <ReactionEmojiBar
                       myEmoji={
-                        (item.reactions || []).find(reaction => reaction.mine)?.emoji ?? null
+                        (item.reactions || []).find(reaction => reaction.mine)
+                          ?.emoji ?? null
                       }
                       onSelect={emoji => {
                         const mineEmoji =
-                          (item.reactions || []).find(reaction => reaction.mine)?.emoji ?? null
+                          (item.reactions || []).find(reaction => reaction.mine)
+                            ?.emoji ?? null
                         if (mineEmoji === emoji) {
                           setReactFor(null)
                           return
@@ -1135,6 +1150,18 @@ export default function ConversationScreen() {
                       style?: 'cancel' | 'destructive' | 'default'
                       onPress?: () => void
                     }> = []
+                    if (item.kind !== 'unsent' && item.kind !== 'system') {
+                      buttons.push({
+                        text: 'Reply',
+                        onPress: () => setReplyTo(item),
+                      })
+                      if (!mine) {
+                        buttons.push({
+                          text: 'React',
+                          onPress: () => setReactFor(item.id),
+                        })
+                      }
+                    }
                     if (text) {
                       buttons.push({
                         text: 'Copy',
@@ -1156,22 +1183,34 @@ export default function ConversationScreen() {
                             })
                             .then(res => {
                               if (res?.status !== 'ok') return
-                              const serverMessage = res.data?.message as ChatMessage | undefined
+                              const serverMessage = res.data?.message as
+                                | ChatMessage
+                                | undefined
                               setMessages(current => {
                                 const next = current.map(row => {
                                   if (row.id !== messageId) return row
                                   if (serverMessage) {
-                                    return {...row, ...serverMessage, kind: 'unsent' as const}
+                                    return {
+                                      ...row,
+                                      ...serverMessage,
+                                      kind: 'unsent' as const,
+                                    }
                                   }
                                   return {
                                     ...row,
                                     kind: 'unsent' as const,
                                     unsent_at:
-                                      res.data?.unsent_at || new Date().toISOString(),
+                                      res.data?.unsent_at ||
+                                      new Date().toISOString(),
                                   }
                                 })
                                 if (me) {
-                                  void writeThreadCache(me, conversationId, next, detail)
+                                  void writeThreadCache(
+                                    me,
+                                    conversationId,
+                                    next,
+                                    detail,
+                                  )
                                 }
                                 return next
                               })
@@ -1181,13 +1220,13 @@ export default function ConversationScreen() {
                     }
                     if (buttons.length === 0) return
                     buttons.push({text: 'Cancel', style: 'cancel'})
-                    Alert.alert(text ? 'Message' : 'Unsend this message?', undefined, buttons)
+                    Alert.alert('Message', undefined, buttons)
                   }}
                   delayLongPress={350}>
                   <Box
                     style={{
                       backgroundColor: mine ? colors.mine : colors.card,
-                      borderRadius: 12,
+                      borderRadius: 14,
                       borderWidth: mine ? 0 : 1,
                       borderColor: colors.line,
                       paddingHorizontal: 12,
@@ -1210,7 +1249,10 @@ export default function ConversationScreen() {
                     ) : null}
                     {item.sticker ? (
                       <Image
-                        source={{uri: mediaUrl(item.sticker.image_url, apiBase), headers}}
+                        source={{
+                          uri: mediaUrl(item.sticker.image_url, apiBase),
+                          headers,
+                        }}
                         style={{width: 120, height: 120}}
                       />
                     ) : null}
@@ -1222,7 +1264,10 @@ export default function ConversationScreen() {
                             setExpandedImage(mediaUrl(file.url, apiBase))
                           }>
                           <Image
-                            source={{uri: mediaUrl(file.url, apiBase), headers}}
+                            source={{
+                              uri: mediaUrl(file.url, apiBase),
+                              headers,
+                            }}
                             style={{
                               width: 180,
                               height: 180,
@@ -1232,7 +1277,7 @@ export default function ConversationScreen() {
                           />
                         </Pressable>
                       ) : (
-                        <Text key={file.id}>{file.filename}</Text>
+                        <RNText key={file.id}>{file.filename}</RNText>
                       ),
                     )}
                     {item.message ? (
@@ -1259,76 +1304,41 @@ export default function ConversationScreen() {
                   </Box>
                 </Pressable>
                 {item.kind === 'unsent' ? (
-                  <Text
-                    className="text-xs mt-1"
-                    style={{color: colors.muted, textAlign: mine ? 'right' : 'left'}}>
-                    Unsent
-                    {formatMsgTime(item.unsent_at)
-                      ? ` ${formatMsgTime(item.unsent_at)}`
-                      : ''}
-                  </Text>
-                ) : null}
-                {!mine && item.kind !== 'unsent' && item.kind !== 'system' ? (
-                  <Box
+                  <RNText
                     style={{
-                      flexDirection: 'row',
-                      alignItems: 'flex-end',
-                      gap: 4,
                       marginTop: 4,
+                      fontSize: 12,
+                      color: colors.muted,
+                      textAlign: mine ? 'right' : 'left',
                     }}>
-                    <MessageReactions
-                      messageId={item.id}
-                      reactions={item.reactions || []}
-                      alignEnd={false}
-                      canReact
-                      mode="full"
-                      open={reactFor === item.id}
-                      onOpenChange={next => {
-                        if (next) {
-                          if (suppressReactOpenRef.current) return
-                          setReactFor(item.id)
-                          return
-                        }
-                        setReactFor(null)
-                      }}
-                      onReact={reactToMessage}
-                    />
-                    <Pressable
-                      onPress={() => setReplyTo(item)}
-                      accessibilityLabel="Reply"
-                      hitSlop={6}
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Ionicons name="arrow-undo-outline" size={16} color={colors.muted} />
-                    </Pressable>
-                  </Box>
-                ) : (
-                  <MessageReactions
-                    messageId={item.id}
-                    reactions={item.reactions || []}
-                    alignEnd={mine}
-                    canReact={false}
-                    mode="chips"
-                    onReact={reactToMessage}
-                  />
-                )}
+                    {`Unsent${
+                      formatMsgTime(item.unsent_at)
+                        ? ` ${formatMsgTime(item.unsent_at)}`
+                        : ''
+                    }`}
+                  </RNText>
+                ) : null}
+                <MessageReactions
+                  messageId={item.id}
+                  reactions={item.reactions || []}
+                  alignEnd={mine}
+                  canReact={false}
+                  mode="chips"
+                  onReact={reactToMessage}
+                />
               </Box>
-              {!mine && item.kind !== 'unsent' ? (
-                <Box style={{alignItems: 'flex-start', marginBottom: 2, flexShrink: 0}}>
-                  {formatMsgTime(item.created_at) ? (
-                    <Text
-                      className="text-xs"
-                      numberOfLines={1}
-                      style={{color: colors.muted}}>
-                      {formatMsgTime(item.created_at)}
-                    </Text>
-                  ) : null}
-                </Box>
+              {!mine && item.kind !== 'unsent' && formatMsgTime(item.created_at) ? (
+                <RNText
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 11,
+                    color: colors.muted,
+                    flexShrink: 0,
+                    alignSelf: 'flex-end',
+                    marginBottom: 2,
+                  }}>
+                  {formatMsgTime(item.created_at)}
+                </RNText>
               ) : null}
               {showAvatar && mine ? (
                 <StaffAvatar
