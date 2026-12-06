@@ -6,6 +6,7 @@ import MessageReactions, {
 import MessageLinkBody from '@/components/Messages/MessageLinkBody'
 import MessageImageGrid from '@/components/Messages/MessageImageGrid'
 import MessageSticker from '@/components/Messages/MessageSticker'
+import VoiceMessagePlayer from '@/components/Messages/VoiceMessagePlayer'
 import {GroupMemberList} from '@/components/Messages'
 import SpeechLevelMeter from '@/components/SpeechLevelMeter'
 import {useTranslation} from 'react-i18next'
@@ -56,6 +57,7 @@ import {
   TouchableOpacity,
   View as Box,
 } from 'react-native'
+import {Pressable as GHPressable} from 'react-native-gesture-handler'
 import type {Socket} from 'socket.io-client'
 
 type ChatMessage = {
@@ -1255,7 +1257,7 @@ export default function ConversationScreen() {
                     />
                   </Box>
                 ) : null}
-                <Pressable
+                <GHPressable
                   disabled={item.kind === 'unsent' || item.kind === 'system'}
                   onLongPress={() => {
                     const text = (item.message || '').trim()
@@ -1404,9 +1406,22 @@ export default function ConversationScreen() {
                             headers={headers}
                             hasCaption={Boolean(item.message)}
                           />
-                          {otherFiles.map(file => (
-                            <RNText key={file.id}>{file.filename}</RNText>
-                          ))}
+                          {otherFiles.map(file =>
+                            file.kind === 'audio' ? (
+                              <VoiceMessagePlayer
+                                key={file.id}
+                                uri={mediaUrl(file.url, apiBase)}
+                                authToken={token}
+                                seed={file.id}
+                                accent={colors.accent}
+                                muted={colors.muted}
+                                track={colors.line}
+                                mine={mine}
+                              />
+                            ) : (
+                              <RNText key={file.id}>{file.filename}</RNText>
+                            ),
+                          )}
                         </>
                       )
                     })()}
@@ -1432,7 +1447,7 @@ export default function ConversationScreen() {
                       />
                     ) : null}
                   </Box>
-                </Pressable>
+                </GHPressable>
                 {item.kind === 'unsent' ? (
                   <RNText
                     style={{
