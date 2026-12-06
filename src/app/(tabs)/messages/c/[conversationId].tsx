@@ -1,27 +1,22 @@
+import {GroupMemberList} from '@/components/Messages'
+import {useChatColors} from '@/components/Messages/chatTheme'
+import MessageImageGrid from '@/components/Messages/MessageImageGrid'
+import MessageLinkBody from '@/components/Messages/MessageLinkBody'
 import MessageReactions, {
   ReactionEmojiBar,
   confirmUnsendReaction,
   summarizeReactionRows,
 } from '@/components/Messages/MessageReactions'
-import MessageLinkBody from '@/components/Messages/MessageLinkBody'
-import MessageImageGrid from '@/components/Messages/MessageImageGrid'
+import {MessageSocketDot} from '@/components/Messages/MessageSocketStatus'
 import MessageSticker from '@/components/Messages/MessageSticker'
 import VoiceMessagePlayer from '@/components/Messages/VoiceMessagePlayer'
-import {GroupMemberList} from '@/components/Messages'
 import SpeechLevelMeter from '@/components/SpeechLevelMeter'
-import {useTranslation} from 'react-i18next'
-import {MessageSocketDot} from '@/components/Messages/MessageSocketStatus'
-import {
-  speechLangFromI18n,
-  useSpeechDictate,
-} from '@/hooks/useSpeechDictate'
-import * as Clipboard from 'expo-clipboard'
 import {ThemedText as Text} from '@/components/ThemedText'
 import config from '@/config'
-import {useChatColors} from '@/components/Messages/chatTheme'
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useAccount} from '@/hooks/useAccount'
 import {useHideTabBar} from '@/hooks/useHideTabBar'
+import {speechLangFromI18n, useSpeechDictate} from '@/hooks/useSpeechDictate'
 import {
   latestCachedMessageId,
   mergeThreadMessages,
@@ -29,10 +24,8 @@ import {
   writeThreadCache,
 } from '@/lib/messageThreadCache'
 import {createSocketClient, loadSocketAuth} from '@/lib/socketAuth'
-import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import {useLocalSearchParams, useNavigation, useRouter} from 'expo-router'
 import {
   AudioModule,
   RecordingPresets,
@@ -40,24 +33,28 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio'
+import * as Clipboard from 'expo-clipboard'
 import * as ImagePicker from 'expo-image-picker'
+import {useLocalSearchParams, useNavigation, useRouter} from 'expo-router'
 import React, {useEffect, useLayoutEffect, useState} from 'react'
+import {useTranslation} from 'react-i18next'
 import {
   ActivityIndicator,
   Alert,
+  View as Box,
   FlatList,
   Image,
   Keyboard,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Text as RNText,
+  ScrollView,
   TextInput,
   TouchableOpacity,
-  View as Box,
 } from 'react-native'
 import {Pressable as GHPressable} from 'react-native-gesture-handler'
+import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import type {Socket} from 'socket.io-client'
 
 type ChatMessage = {
@@ -304,7 +301,9 @@ function StaffAvatar({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <RNText style={{color: '#fff', fontWeight: '700', fontSize: 13}}>{letter}</RNText>
+          <RNText style={{color: '#fff', fontWeight: '700', fontSize: 13}}>
+            {letter}
+          </RNText>
         </Box>
       )}
       {staff === 'captain' || staff === 'assistant' ? (
@@ -350,9 +349,23 @@ function confirmBlockPlayer(name: string, onBlock: () => void) {
 }
 
 /** Emoji with a prohibition circle when the setting is off. */
-function SlashEmoji({emoji, off, color}: {emoji: string; off: boolean; color: string}) {
+function SlashEmoji({
+  emoji,
+  off,
+  color,
+}: {
+  emoji: string
+  off: boolean
+  color: string
+}) {
   return (
-    <Box style={{width: 24, height: 24, alignItems: 'center', justifyContent: 'center'}}>
+    <Box
+      style={{
+        width: 24,
+        height: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
       <RNText style={{fontSize: 18, lineHeight: 22}}>{emoji}</RNText>
       {off ? (
         <Box
@@ -414,7 +427,11 @@ function chatAvatarUri(photo: string | null | undefined, apiBase: string) {
   return config.profileUrl + photo
 }
 
-function firstUnreadIndex(messages: ChatMessage[], lastReadMessageId: number, myId: number) {
+function firstUnreadIndex(
+  messages: ChatMessage[],
+  lastReadMessageId: number,
+  myId: number,
+) {
   const watermark = Number(lastReadMessageId) || 0
   return messages.findIndex(
     item =>
@@ -443,7 +460,13 @@ export default function ConversationScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState('')
   const [pendingImages, setPendingImages] = useState<
-    Array<{key: string; localUri: string; mime: string; name: string; progress: number | null}>
+    Array<{
+      key: string
+      localUri: string
+      mime: string
+      name: string
+      progress: number | null
+    }>
   >([])
   const [sendingMedia, setSendingMedia] = useState(false)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
@@ -543,8 +566,10 @@ export default function ConversationScreen() {
   useEffect(() => {
     // Android is edge-to-edge and no longer resizes for the keyboard.
     // Same lift formula as the older chat screens: keyboard + half the composer.
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
     const showSub = Keyboard.addListener(showEvent, event => {
       const height = event.endCoordinates.height
       setKeyboardHeight(
@@ -558,7 +583,10 @@ export default function ConversationScreen() {
     }
   }, [composerHeight])
 
-  function markUnreadAnchor(nextMessages: ChatMessage[], nextDetail: Detail | null) {
+  function markUnreadAnchor(
+    nextMessages: ChatMessage[],
+    nextDetail: Detail | null,
+  ) {
     const idx = firstUnreadIndex(
       nextMessages,
       Number(nextDetail?.last_read_message_id) || 0,
@@ -591,7 +619,10 @@ export default function ConversationScreen() {
     let localDetail = detail
 
     if (options?.markRead && playerId) {
-      const cached = await readThreadCache<ChatMessage, Detail>(playerId, conversationId)
+      const cached = await readThreadCache<ChatMessage, Detail>(
+        playerId,
+        conversationId,
+      )
       if (cached?.messages?.length) {
         localMessages = cached.messages
         localDetail = cached.conversation
@@ -630,7 +661,12 @@ export default function ConversationScreen() {
         setDetail(nextDetail)
         setMessages(nextMessages)
         if (playerId) {
-          void writeThreadCache(playerId, conversationId, nextMessages, nextDetail)
+          void writeThreadCache(
+            playerId,
+            conversationId,
+            nextMessages,
+            nextDetail,
+          )
         }
         if (options?.markRead) {
           markUnreadAnchor(nextMessages, nextDetail)
@@ -655,7 +691,13 @@ export default function ConversationScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerTitle: () => (
-        <Box style={{flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 280}}>
+        <Box
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            maxWidth: 280,
+          }}>
           <Box
             style={{
               width: 28,
@@ -684,22 +726,36 @@ export default function ConversationScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <RNText style={{color: '#fff', fontWeight: '700', fontSize: 12}}>
+                <RNText
+                  style={{color: '#fff', fontWeight: '700', fontSize: 12}}>
                   {(title.trim()[0] || '?').toUpperCase()}
                 </RNText>
               </Box>
             )}
           </Box>
           <MessageSocketDot />
-          {syncing ? <ActivityIndicator size="small" color={colors.muted} /> : null}
+          {syncing ? (
+            <ActivityIndicator size="small" color={colors.muted} />
+          ) : null}
           {memberCount > 0 ? (
-            <Pressable onPress={() => setMembersOpen(true)} style={{flexShrink: 1}}>
-              <RNText numberOfLines={1} style={{color: colors.ink, fontSize: 17, fontWeight: '600'}}>
+            <Pressable
+              onPress={() => setMembersOpen(true)}
+              style={{flexShrink: 1}}>
+              <RNText
+                numberOfLines={1}
+                style={{color: colors.ink, fontSize: 17, fontWeight: '600'}}>
                 {`${title} (${memberCount})`}
               </RNText>
             </Pressable>
           ) : (
-            <RNText numberOfLines={1} style={{color: colors.ink, fontSize: 17, fontWeight: '600', flexShrink: 1}}>
+            <RNText
+              numberOfLines={1}
+              style={{
+                color: colors.ink,
+                fontSize: 17,
+                fontWeight: '600',
+                flexShrink: 1,
+              }}>
               {title}
             </RNText>
           )}
@@ -774,100 +830,116 @@ export default function ConversationScreen() {
       if (cancelled) return
       socket = createSocketClient(config.webSocketUrl, auth)
       socketRef.current = socket
-      socket.on('conversation-event', (event: {
-        type: string
-        conversationId: number
-        message?: ChatMessage
-        messageId?: number
-        playerId?: number
-        previousMessageId?: number
-        rows?: Array<{emoji: string; player_id: number}>
-        reactions?: ChatMessage['reactions']
-        pinned?: boolean
-        muted?: boolean
-        archived?: boolean
-      }) => {
-        if (event.conversationId !== conversationId) return
-        // Never reload+mark-read on read receipts — two open clients would ping-pong.
-        if (event.type === 'typing') return
-        if (event.type === 'flags') {
-          setDetail(current =>
-            current
-              ? {
-                  ...current,
-                  ...(typeof event.pinned === 'boolean' ? {pinned: event.pinned} : null),
-                  ...(typeof event.muted === 'boolean' ? {muted: event.muted} : null),
-                  ...(typeof event.archived === 'boolean' ? {archived: event.archived} : null),
-                }
-              : current,
-          )
-          return
-        }
-        if (event.type === 'read') {
-          const readerId = Number(event.playerId) || 0
-          const messageId = Number(event.messageId) || 0
-          const previousMessageId = Number(event.previousMessageId) || 0
-          if (!readerId || !messageId || readerId === me) return
-          setMessages(current => {
-            const next = applyReadReceipt(
-              current,
-              {playerId: readerId, messageId, previousMessageId},
-              me || 0,
-              detail?.kind === 'direct',
+      socket.on(
+        'conversation-event',
+        (event: {
+          type: string
+          conversationId: number
+          message?: ChatMessage
+          messageId?: number
+          playerId?: number
+          previousMessageId?: number
+          rows?: Array<{emoji: string; player_id: number}>
+          reactions?: ChatMessage['reactions']
+          pinned?: boolean
+          muted?: boolean
+          archived?: boolean
+        }) => {
+          if (event.conversationId !== conversationId) return
+          // Never reload+mark-read on read receipts — two open clients would ping-pong.
+          if (event.type === 'typing') return
+          if (event.type === 'flags') {
+            setDetail(current =>
+              current
+                ? {
+                    ...current,
+                    ...(typeof event.pinned === 'boolean'
+                      ? {pinned: event.pinned}
+                      : null),
+                    ...(typeof event.muted === 'boolean'
+                      ? {muted: event.muted}
+                      : null),
+                    ...(typeof event.archived === 'boolean'
+                      ? {archived: event.archived}
+                      : null),
+                  }
+                : current,
             )
-            if (me) void writeThreadCache(me, conversationId, next, detail)
-            return next
-          })
-          return
-        }
-        if (event.type === 'message' && event.message) {
-          setMessages(current => {
-            const next = current.some(item => item.id === event.message!.id)
-              ? current
-              : [...current, event.message!]
-            if (me) void writeThreadCache(me, conversationId, next, detail)
-            return next
-          })
-          requestScrollToEnd()
-          void account.PostConversation(conversationId, {action: 'read'})
-          return
-        }
-        if (event.type === 'reaction' && event.messageId) {
-          const nextReactions = Array.isArray(event.rows)
-            ? summarizeReactionRows(event.rows, me)
-            : event.reactions || []
-          setMessages(current => {
-            const next = current.map(item =>
-              item.id === event.messageId ? {...item, reactions: nextReactions} : item,
-            )
-            if (me) void writeThreadCache(me, conversationId, next, detail)
-            return next
-          })
-          return
-        }
-        if (event.type === 'unsent' && event.messageId) {
-          const unsentAt =
-            (event as {unsentAt?: string}).unsentAt || new Date().toISOString()
-          const serverMessage = (event as {message?: ChatMessage}).message
-          setMessages(current => {
-            const next = current.flatMap(item => {
-              if (item.id !== event.messageId) return [item]
-              // Recipients drop the bubble; sender keeps content + Unsent stamp.
-              if (me && item.from_player_id === me) {
-                if (serverMessage) {
-                  return [{...item, ...serverMessage, kind: 'unsent' as const}]
-                }
-                return [{...item, kind: 'unsent' as const, unsent_at: unsentAt}]
-              }
-              return []
+            return
+          }
+          if (event.type === 'read') {
+            const readerId = Number(event.playerId) || 0
+            const messageId = Number(event.messageId) || 0
+            const previousMessageId = Number(event.previousMessageId) || 0
+            if (!readerId || !messageId || readerId === me) return
+            setMessages(current => {
+              const next = applyReadReceipt(
+                current,
+                {playerId: readerId, messageId, previousMessageId},
+                me || 0,
+                detail?.kind === 'direct',
+              )
+              if (me) void writeThreadCache(me, conversationId, next, detail)
+              return next
             })
-            if (me) void writeThreadCache(me, conversationId, next, detail)
-            return next
-          })
-          return
-        }
-        void load({markRead: false})
-      })
+            return
+          }
+          if (event.type === 'message' && event.message) {
+            setMessages(current => {
+              const next = current.some(item => item.id === event.message!.id)
+                ? current
+                : [...current, event.message!]
+              if (me) void writeThreadCache(me, conversationId, next, detail)
+              return next
+            })
+            requestScrollToEnd()
+            void account.PostConversation(conversationId, {action: 'read'})
+            return
+          }
+          if (event.type === 'reaction' && event.messageId) {
+            const nextReactions = Array.isArray(event.rows)
+              ? summarizeReactionRows(event.rows, me)
+              : event.reactions || []
+            setMessages(current => {
+              const next = current.map(item =>
+                item.id === event.messageId
+                  ? {...item, reactions: nextReactions}
+                  : item,
+              )
+              if (me) void writeThreadCache(me, conversationId, next, detail)
+              return next
+            })
+            return
+          }
+          if (event.type === 'unsent' && event.messageId) {
+            const unsentAt =
+              (event as {unsentAt?: string}).unsentAt ||
+              new Date().toISOString()
+            const serverMessage = (event as {message?: ChatMessage}).message
+            setMessages(current => {
+              const next = current.flatMap(item => {
+                if (item.id !== event.messageId) return [item]
+                // Recipients drop the bubble; sender keeps content + Unsent stamp.
+                if (me && item.from_player_id === me) {
+                  if (serverMessage) {
+                    return [
+                      {...item, ...serverMessage, kind: 'unsent' as const},
+                    ]
+                  }
+                  return [
+                    {...item, kind: 'unsent' as const, unsent_at: unsentAt},
+                  ]
+                }
+                return []
+              })
+              if (me) void writeThreadCache(me, conversationId, next, detail)
+              return next
+            })
+            return
+          }
+          void load({markRead: false})
+        },
+      )
       socket.on('connect', () => {
         socket?.emit('join', `conversation:${conversationId}`)
       })
@@ -879,7 +951,11 @@ export default function ConversationScreen() {
     }
   }, [conversationId, apiBase])
 
-  async function send(extra?: {stickerId?: number; attachmentIds?: number[]; body?: string}) {
+  async function send(extra?: {
+    stickerId?: number
+    attachmentIds?: number[]
+    body?: string
+  }) {
     if (detail?.speak_muted) {
       Alert.alert('You are muted in this chat')
       return
@@ -887,10 +963,17 @@ export default function ConversationScreen() {
     if (sendingMedia) return
     const body = extra?.body ?? text.trim()
     let attachmentIds = extra?.attachmentIds || []
-    if (!extra?.stickerId && !attachmentIds.length && pendingImages.length > 0) {
+    if (
+      !extra?.stickerId &&
+      !attachmentIds.length &&
+      pendingImages.length > 0
+    ) {
       setSendingMedia(true)
       setPendingImages(current =>
-        current.map(row => ({...row, progress: row.progress == null ? 0 : row.progress})),
+        current.map(row => ({
+          ...row,
+          progress: row.progress == null ? 0 : row.progress,
+        })),
       )
       try {
         const uploadedIds: number[] = []
@@ -944,7 +1027,9 @@ export default function ConversationScreen() {
     })
     if (res?.error === 'speak_muted') {
       Alert.alert('You are muted in this chat')
-      setDetail(current => (current ? {...current, speak_muted: true} : current))
+      setDetail(current =>
+        current ? {...current, speak_muted: true} : current,
+      )
       return
     }
     if (res?.status === 'ok' && res.data) {
@@ -1071,272 +1156,124 @@ export default function ConversationScreen() {
 
   return (
     <>
-    <Box
-      style={{
-        flex: 1,
-        backgroundColor: colors.page,
-        ...(androidKeyboardOpen ? {paddingBottom: keyboardHeight} : null),
-      }}
-      onTouchStart={event => {
-        const {pageX, pageY} = event.nativeEvent
-        closeReactPickerIfOutside(pageX, pageY)
-      }}>
-      <FlatList
-        ref={listRef}
-        data={messages.filter(item => item.kind !== 'unsent' || item.from_player_id === me)}
-        keyExtractor={item => String(item.id)}
-        keyboardShouldPersistTaps="handled"
-        style={{flex: 1}}
-        contentContainerStyle={{padding: 16, flexGrow: 1, justifyContent: 'flex-end'}}
-        onScrollBeginDrag={() => setReactFor(null)}
-        onContentSizeChange={() => onThreadContentSizeChange()}
-        onLayout={() => {
-          if (pendingScrollToEnd.current) scrollThreadToEnd()
+      <Box
+        style={{
+          flex: 1,
+          backgroundColor: colors.page,
+          ...(androidKeyboardOpen ? {paddingBottom: keyboardHeight} : null),
         }}
-        renderItem={({item}) => {
-          const mine = item.from_player_id === me
-          const showUnreadSep = unreadAnchorId.current != null && item.id === unreadAnchorId.current
-          if (item.kind === 'system') {
+        onTouchStart={event => {
+          const {pageX, pageY} = event.nativeEvent
+          closeReactPickerIfOutside(pageX, pageY)
+        }}>
+        <FlatList
+          ref={listRef}
+          data={messages.filter(
+            item => item.kind !== 'unsent' || item.from_player_id === me,
+          )}
+          keyExtractor={item => String(item.id)}
+          keyboardShouldPersistTaps="handled"
+          style={{flex: 1}}
+          contentContainerStyle={{
+            padding: 16,
+            flexGrow: 1,
+            justifyContent: 'flex-end',
+          }}
+          onScrollBeginDrag={() => setReactFor(null)}
+          onContentSizeChange={() => onThreadContentSizeChange()}
+          onLayout={() => {
+            if (pendingScrollToEnd.current) scrollThreadToEnd()
+          }}
+          renderItem={({item}) => {
+            const mine = item.from_player_id === me
+            const showUnreadSep =
+              unreadAnchorId.current != null &&
+              item.id === unreadAnchorId.current
+            if (item.kind === 'system') {
+              return (
+                <Box>
+                  {showUnreadSep ? (
+                    <Text
+                      className="text-center text-xs my-2"
+                      style={{color: colors.accent, fontWeight: '600'}}>
+                      New messages
+                    </Text>
+                  ) : null}
+                  <Text
+                    className="text-center text-sm my-2"
+                    style={{color: colors.muted}}>
+                    {item.message}
+                  </Text>
+                </Box>
+              )
+            }
+            const showAvatar = Boolean(detail?.system_key || item.staff_role)
+            const reactToMessage = async (messageId: number, emoji: string) => {
+              const res = await account.ReactToMessage(messageId, emoji)
+              if (res?.status === 'ok') {
+                setMessages(current =>
+                  current.map(row =>
+                    row.id === messageId
+                      ? {...row, reactions: res.reactions}
+                      : row,
+                  ),
+                )
+                return res.reactions
+              }
+              return null
+            }
             return (
-              <Box>
+              <Box style={{width: '100%'}}>
                 {showUnreadSep ? (
-                  <Text className="text-center text-xs my-2" style={{color: colors.accent, fontWeight: '600'}}>
+                  <Text
+                    className="text-center text-xs my-2"
+                    style={{color: colors.accent, fontWeight: '600'}}>
                     New messages
                   </Text>
                 ) : null}
-                <Text className="text-center text-sm my-2" style={{color: colors.muted}}>
-                  {item.message}
-                </Text>
-              </Box>
-            )
-          }
-          const showAvatar = Boolean(detail?.system_key || item.staff_role)
-          const reactToMessage = async (messageId: number, emoji: string) => {
-            const res = await account.ReactToMessage(messageId, emoji)
-            if (res?.status === 'ok') {
-              setMessages(current =>
-                current.map(row =>
-                  row.id === messageId ? {...row, reactions: res.reactions} : row,
-                ),
-              )
-              return res.reactions
-            }
-            return null
-          }
-          return (
-            <Box style={{width: '100%'}}>
-              {showUnreadSep ? (
-                <Text className="text-center text-xs my-2" style={{color: colors.accent, fontWeight: '600'}}>
-                  New messages
-                </Text>
-              ) : null}
-            <Box
-              style={{
-                marginBottom: 10,
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: 8,
-                alignSelf: mine ? 'flex-end' : 'flex-start',
-                maxWidth: '100%',
-              }}>
-              {!mine ? (
-                <StaffAvatar
-                  name={item.sender_nickname || 'Player'}
-                  picture={item.sender_profile_picture}
-                  staff={item.staff_role}
-                  accent={colors.accent}
-                  border={colors.page}
-                  onLongPress={() => {
-                    const name = item.sender_nickname || 'this player'
-                    const blockedId = item.from_player_id
-                    if (!blockedId || blockedId === me) return
-                    confirmBlockPlayer(name, () => {
-                      void account
-                        .PostConversation(conversationId, {
-                          action: 'block',
-                          playerId: blockedId,
-                        })
-                        .then(res => {
-                          if (res?.status !== 'ok') return
-                          setDetail(current => {
-                            if (!current) return current
-                            const ids = new Set(current.blocked_player_ids || [])
-                            ids.add(blockedId)
-                            return {
-                              ...current,
-                              blocked_player_ids: [...ids],
-                            }
-                          })
-                          setMessages(current => {
-                            const next = current.filter(
-                              row => row.from_player_id !== blockedId,
-                            )
-                            if (me) {
-                              void writeThreadCache(
-                                me,
-                                conversationId,
-                                next,
-                                detail,
-                              )
-                            }
-                            return next
-                          })
-                        })
-                    })
-                  }}
-                />
-              ) : null}
-              {mine && item.kind !== 'unsent' ? (
                 <Box
                   style={{
-                    alignItems: 'flex-end',
-                    alignSelf: 'flex-end',
-                    marginBottom: 2,
-                    flexShrink: 0,
+                    marginBottom: 10,
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    alignSelf: mine ? 'flex-end' : 'flex-start',
+                    maxWidth: '100%',
                   }}>
-                  {formatMsgTime(item.created_at) ? (
-                    <RNText
-                      numberOfLines={1}
-                      style={{fontSize: 11, color: colors.muted}}>
-                      {formatMsgTime(item.created_at)}
-                    </RNText>
-                  ) : null}
-                  {(() => {
-                    const read = readStatusParts(item, detail?.kind === 'group')
-                    if (!read.label) return null
-                    return (
-                      <>
-                        <RNText
-                          numberOfLines={1}
-                          style={{fontSize: 11, color: colors.muted}}>
-                          {read.label}
-                        </RNText>
-                        {read.when ? (
-                          <RNText
-                            numberOfLines={1}
-                            style={{fontSize: 11, color: colors.muted}}>
-                            {read.when}
-                          </RNText>
-                        ) : null}
-                      </>
-                    )
-                  })()}
-                </Box>
-              ) : null}
-              <Box style={{maxWidth: '70%', minWidth: 0, flexShrink: 1}}>
-                {!mine && item.sender_nickname ? (
-                  <RNText
-                    numberOfLines={1}
-                    style={{
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: colors.muted,
-                      marginBottom: 4,
-                    }}>
-                    {item.sender_nickname}
-                  </RNText>
-                ) : null}
-                {reactFor === item.id && !mine ? (
-                  <Box
-                    ref={reactBarRef}
-                    collapsable={false}
-                    style={{marginBottom: 6}}
-                    onLayout={() => {
-                      reactBarRef.current?.measureInWindow?.(
-                        (x, y, width, height) => {
-                          reactBarFrame.current = {x, y, width, height}
-                        },
-                      )
-                    }}>
-                    <ReactionEmojiBar
-                      myEmoji={
-                        (item.reactions || []).find(reaction => reaction.mine)
-                          ?.emoji ?? null
-                      }
-                      onSelect={emoji => {
-                        const mineEmoji =
-                          (item.reactions || []).find(reaction => reaction.mine)
-                            ?.emoji ?? null
-                        if (mineEmoji === emoji) {
-                          setReactFor(null)
-                          return
-                        }
-                        void reactToMessage(item.id, emoji).then(next => {
-                          if (next) setReactFor(null)
-                        })
-                      }}
-                      onRequestUnsend={emoji => {
-                        setReactFor(null)
-                        confirmUnsendReaction(() => {
-                          void reactToMessage(item.id, emoji)
-                        })
-                      }}
-                    />
-                  </Box>
-                ) : null}
-                <GHPressable
-                  disabled={item.kind === 'unsent' || item.kind === 'system'}
-                  onLongPress={() => {
-                    const text = (item.message || '').trim()
-                    const buttons: Array<{
-                      text: string
-                      style?: 'cancel' | 'destructive' | 'default'
-                      onPress?: () => void
-                    }> = []
-                    if (item.kind !== 'unsent' && item.kind !== 'system') {
-                      buttons.push({
-                        text: 'Reply',
-                        onPress: () => setReplyTo(item),
-                      })
-                      if (!mine) {
-                        buttons.push({
-                          text: 'React',
-                          onPress: () => setReactFor(item.id),
-                        })
-                      }
-                    }
-                    if (text) {
-                      buttons.push({
-                        text: 'Copy',
-                        onPress: () => {
-                          void Clipboard.setStringAsync(text)
-                        },
-                      })
-                    }
-                    if (mine) {
-                      buttons.push({
-                        text: 'Unsend',
-                        style: 'destructive',
-                        onPress: () => {
-                          const messageId = item.id
+                  {!mine ? (
+                    <StaffAvatar
+                      name={item.sender_nickname || 'Player'}
+                      picture={item.sender_profile_picture}
+                      staff={item.staff_role}
+                      accent={colors.accent}
+                      border={colors.page}
+                      onLongPress={() => {
+                        const name = item.sender_nickname || 'this player'
+                        const blockedId = item.from_player_id
+                        if (!blockedId || blockedId === me) return
+                        confirmBlockPlayer(name, () => {
                           void account
                             .PostConversation(conversationId, {
-                              action: 'unsend',
-                              messageId,
+                              action: 'block',
+                              playerId: blockedId,
                             })
                             .then(res => {
                               if (res?.status !== 'ok') return
-                              const serverMessage = res.data?.message as
-                                | ChatMessage
-                                | undefined
+                              setDetail(current => {
+                                if (!current) return current
+                                const ids = new Set(
+                                  current.blocked_player_ids || [],
+                                )
+                                ids.add(blockedId)
+                                return {
+                                  ...current,
+                                  blocked_player_ids: [...ids],
+                                }
+                              })
                               setMessages(current => {
-                                const next = current.map(row => {
-                                  if (row.id !== messageId) return row
-                                  if (serverMessage) {
-                                    return {
-                                      ...row,
-                                      ...serverMessage,
-                                      kind: 'unsent' as const,
-                                    }
-                                  }
-                                  return {
-                                    ...row,
-                                    kind: 'unsent' as const,
-                                    unsent_at:
-                                      res.data?.unsent_at ||
-                                      new Date().toISOString(),
-                                  }
-                                })
+                                const next = current.filter(
+                                  row => row.from_player_id !== blockedId,
+                                )
                                 if (me) {
                                   void writeThreadCache(
                                     me,
@@ -1348,471 +1285,703 @@ export default function ConversationScreen() {
                                 return next
                               })
                             })
-                        },
-                      })
-                    }
-                    if (buttons.length === 0) return
-                    buttons.push({text: 'Cancel', style: 'cancel'})
-                    Alert.alert('Message', undefined, buttons)
-                  }}
-                  delayLongPress={350}>
-                  <Box
-                    style={(() => {
-                      const stickerOnly =
-                        Boolean(item.sticker) &&
-                        !item.message &&
-                        !(item.attachments || []).length &&
-                        !item.link_preview &&
-                        !item.reply
-                      if (stickerOnly) {
-                        return {
-                          backgroundColor: 'transparent',
-                          borderRadius: 0,
-                          borderWidth: 0,
-                          paddingHorizontal: 0,
-                          paddingVertical: 0,
-                        }
-                      }
-                      return {
-                        backgroundColor: mine ? colors.mine : colors.card,
-                        borderRadius: 14,
-                        borderWidth: mine ? 0 : 1,
-                        borderColor: colors.line,
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                      }
-                    })()}>
-                    {item.reply ? (
-                      <ReplyQuote
-                        name={item.reply.sender_nickname || 'Player'}
-                        picture={resolveReplyPicture(
-                          item.reply,
-                          messages,
-                          detail?.members || [],
-                        )}
-                        preview={replyPreviewText(item.reply)}
-                        accent={colors.accent}
-                        ink={colors.ink}
-                        muted={colors.muted}
-                        dark={colors.dark}
-                      />
-                    ) : null}
-                    {item.sticker ? (
-                      <MessageSticker
-                        uri={mediaUrl(item.sticker.image_url, apiBase)}
-                        stickerKey={item.sticker.key}
-                        label={item.sticker.label}
-                        animated={Boolean(item.sticker.animated)}
-                        headers={headers}
-                        size={140}
-                      />
-                    ) : null}
-                    {(() => {
-                      const imageFiles = (item.attachments || []).filter(
-                        file => file.kind === 'image',
-                      )
-                      const otherFiles = (item.attachments || []).filter(
-                        file => file.kind !== 'image',
-                      )
-                      return (
-                        <>
-                          <MessageImageGrid
-                            images={imageFiles.map(file => ({
-                              id: file.id,
-                              uri: mediaUrl(file.url, apiBase),
-                            }))}
-                            headers={headers}
-                            hasCaption={Boolean(item.message)}
-                          />
-                          {otherFiles.map(file =>
-                            file.kind === 'audio' ? (
-                              <VoiceMessagePlayer
-                                key={file.id}
-                                uri={mediaUrl(file.url, apiBase)}
-                                authToken={token}
-                                seed={file.id}
-                                accent={colors.accent}
-                                muted={colors.muted}
-                                track={colors.line}
-                                mine={mine}
-                              />
-                            ) : (
-                              <RNText key={file.id}>{file.filename}</RNText>
-                            ),
-                          )}
-                        </>
-                      )
-                    })()}
-                    {item.message ? (
-                      <MessageLinkBody
-                        text={item.message}
-                        ink={colors.ink}
-                        accent={colors.link}
-                        muted={colors.muted}
-                        card={colors.card}
-                        line={colors.line}
-                        preview={item.link_preview}
-                      />
-                    ) : item.link_preview ? (
-                      <MessageLinkBody
-                        text=""
-                        ink={colors.ink}
-                        accent={colors.link}
-                        muted={colors.muted}
-                        card={colors.card}
-                        line={colors.line}
-                        preview={item.link_preview}
-                      />
-                    ) : null}
-                  </Box>
-                </GHPressable>
-                {item.kind === 'unsent' ? (
-                  <RNText
-                    style={{
-                      marginTop: 4,
-                      fontSize: 12,
-                      color: colors.muted,
-                      textAlign: mine ? 'right' : 'left',
-                    }}>
-                    {`Unsent${
-                      formatMsgTime(item.unsent_at)
-                        ? ` ${formatMsgTime(item.unsent_at)}`
-                        : ''
-                    }`}
-                  </RNText>
-                ) : null}
-                <MessageReactions
-                  messageId={item.id}
-                  reactions={item.reactions || []}
-                  alignEnd={mine}
-                  canReact={false}
-                  mode="chips"
-                  onReact={reactToMessage}
-                />
-              </Box>
-              {!mine && item.kind !== 'unsent' && formatMsgTime(item.created_at) ? (
-                <RNText
-                  numberOfLines={1}
-                  style={{
-                    fontSize: 11,
-                    color: colors.muted,
-                    flexShrink: 0,
-                    alignSelf: 'flex-end',
-                    marginBottom: 2,
-                  }}>
-                  {formatMsgTime(item.created_at)}
-                </RNText>
-              ) : null}
-              {showAvatar && mine ? (
-                <StaffAvatar
-                  name={item.sender_nickname || 'Player'}
-                  picture={item.sender_profile_picture}
-                  accent={colors.accent}
-                  border={colors.page}
-                />
-              ) : null}
-            </Box>
-            </Box>
-          )
-        }}
-      />
-      {suggestions.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={{
-            maxHeight: 76,
-            borderTopWidth: 1,
-            borderTopColor: colors.line,
-            backgroundColor: colors.card,
-          }}
-          contentContainerStyle={{
-            paddingHorizontal: 10,
-            paddingVertical: 6,
-            alignItems: 'center',
-            gap: 6,
-          }}>
-          {suggestions.map(sticker => (
-            <MessageSticker
-              key={sticker.id}
-              uri={mediaUrl(sticker.image_url, apiBase)}
-              stickerKey={sticker.key}
-              label={sticker.label}
-              animated={Boolean(sticker.animated)}
-              headers={headers}
-              size={64}
-              onPress={() => {
-                setText('')
-                setSuggestions([])
-                void send({stickerId: sticker.id, body: ''})
-              }}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-      {showStickers ? (
-        <ScrollView
-          style={{
-            maxHeight: 220,
-            borderTopWidth: 1,
-            borderTopColor: colors.line,
-            backgroundColor: colors.card,
-          }}
-          contentContainerStyle={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            gap: 8,
-          }}
-          keyboardShouldPersistTaps="handled">
-          {stickers.map(sticker => (
-            <MessageSticker
-              key={sticker.id}
-              uri={mediaUrl(sticker.image_url, apiBase)}
-              stickerKey={sticker.key}
-              label={sticker.label}
-              animated={Boolean(sticker.animated)}
-              headers={headers}
-              size={72}
-              onPress={() => {
-                setShowStickers(false)
-                void send({stickerId: sticker.id, body: ''})
-              }}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-      <Box style={{paddingBottom: composerBottomPad, backgroundColor: colors.card}}>
-      {detail?.speak_muted ? (
-        <Box
-          onLayout={event => setComposerHeight(event.nativeEvent.layout.height)}
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderTopWidth: 1,
-            borderTopColor: colors.line,
-            backgroundColor: colors.card,
-          }}>
-          <Text style={{color: colors.muted, textAlign: 'center'}}>
-            You are muted in this chat
-          </Text>
-        </Box>
-      ) : (
-      <Box
-        onLayout={event => setComposerHeight(event.nativeEvent.layout.height)}
-        style={{
-          paddingHorizontal: 8,
-          paddingTop: 8,
-          paddingBottom: 8,
-          borderTopWidth: 1,
-          borderTopColor: colors.line,
-          backgroundColor: colors.card,
-        }}>
-        {replyTo ? (
-          <Box
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 8,
-              paddingVertical: 6,
-              paddingHorizontal: 10,
-              borderRadius: 8,
-              borderLeftWidth: 3,
-              borderLeftColor: colors.accent,
-              backgroundColor: colors.page,
-            }}>
-            {(() => {
-              const picture =
-                replyTo.sender_profile_picture ||
-                detail?.members.find(m => m.player_id === replyTo.from_player_id)
-                  ?.profile_picture ||
-                null
-              const name = replyTo.sender_nickname || 'Player'
-              return picture ? (
-                <Image
-                  source={{uri: config.profileUrl + picture}}
-                  style={{width: 28, height: 28, borderRadius: 14}}
-                />
-              ) : (
-                <Box
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: colors.accent,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <RNText style={{color: '#fff', fontWeight: '700', fontSize: 12}}>
-                    {(name.trim()[0] || '?').toUpperCase()}
-                  </RNText>
-                </Box>
-              )
-            })()}
-            <Box style={{flex: 1, minWidth: 0}}>
-              <Text className="text-xs" style={{color: colors.ink, fontWeight: '600'}} numberOfLines={1}>
-                {replyTo.sender_nickname || 'Player'}
-              </Text>
-              <Text className="text-xs" style={{color: colors.muted}} numberOfLines={1}>
-                {oneLineQuote(replyTo)}
-              </Text>
-            </Box>
-            <Pressable
-              onPress={() => setReplyTo(null)}
-              accessibilityLabel="Cancel reply"
-              hitSlop={8}
-              style={{width: 28, height: 28, alignItems: 'center', justifyContent: 'center'}}>
-              <Ionicons name="close" size={18} color={colors.muted} />
-            </Pressable>
-          </Box>
-        ) : null}
-        {pendingImages.length > 0 ? (
-          <Box
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 8,
-            }}>
-            {pendingImages.map(pending => {
-              const uploading = pending.progress != null
-              const pct = Math.round((pending.progress || 0) * 100)
-              return (
-                <Box
-                  key={pending.key}
-                  style={{
-                    position: 'relative',
-                    width: 64,
-                    height: 64,
-                    borderRadius: 10,
-                    overflow: 'hidden',
-                  }}>
-                  <Image
-                    source={{uri: pending.localUri}}
-                    style={{width: 64, height: 64}}
-                  />
-                  {uploading ? (
+                        })
+                      }}
+                    />
+                  ) : null}
+                  {mine && item.kind !== 'unsent' ? (
                     <Box
                       style={{
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(15,23,42,0.45)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        alignItems: 'flex-end',
+                        alignSelf: 'flex-end',
+                        marginBottom: 2,
+                        flexShrink: 0,
                       }}>
-                      <ActivityIndicator size="small" color="#fff" />
+                      {formatMsgTime(item.created_at) ? (
+                        <RNText
+                          numberOfLines={1}
+                          style={{fontSize: 11, color: colors.muted}}>
+                          {formatMsgTime(item.created_at)}
+                        </RNText>
+                      ) : null}
+                      {(() => {
+                        const read = readStatusParts(
+                          item,
+                          detail?.kind === 'group',
+                        )
+                        if (!read.label) return null
+                        return (
+                          <>
+                            <RNText
+                              numberOfLines={1}
+                              style={{fontSize: 11, color: colors.muted}}>
+                              {read.label}
+                            </RNText>
+                            {read.when ? (
+                              <RNText
+                                numberOfLines={1}
+                                style={{fontSize: 11, color: colors.muted}}>
+                                {read.when}
+                              </RNText>
+                            ) : null}
+                          </>
+                        )
+                      })()}
+                    </Box>
+                  ) : null}
+                  <Box style={{maxWidth: '70%', minWidth: 0, flexShrink: 1}}>
+                    {!mine && item.sender_nickname ? (
                       <RNText
+                        numberOfLines={1}
                         style={{
-                          marginTop: 4,
-                          color: '#fff',
-                          fontSize: 10,
-                          fontWeight: '700',
+                          fontSize: 12,
+                          lineHeight: 16,
+                          color: colors.muted,
+                          marginBottom: 4,
                         }}>
-                        {`${pct}%`}
+                        {item.sender_nickname}
                       </RNText>
+                    ) : null}
+                    {reactFor === item.id && !mine ? (
                       <Box
-                        style={{
-                          position: 'absolute',
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: 3,
-                          backgroundColor: 'rgba(255,255,255,0.25)',
+                        ref={reactBarRef}
+                        collapsable={false}
+                        style={{marginBottom: 6}}
+                        onLayout={() => {
+                          reactBarRef.current?.measureInWindow?.(
+                            (x, y, width, height) => {
+                              reactBarFrame.current = {x, y, width, height}
+                            },
+                          )
                         }}>
-                        <Box
-                          style={{
-                            width: `${pct}%`,
-                            height: 3,
-                            backgroundColor: colors.accent,
+                        <ReactionEmojiBar
+                          myEmoji={
+                            (item.reactions || []).find(
+                              reaction => reaction.mine,
+                            )?.emoji ?? null
+                          }
+                          onSelect={emoji => {
+                            const mineEmoji =
+                              (item.reactions || []).find(
+                                reaction => reaction.mine,
+                              )?.emoji ?? null
+                            if (mineEmoji === emoji) {
+                              setReactFor(null)
+                              return
+                            }
+                            void reactToMessage(item.id, emoji).then(next => {
+                              if (next) setReactFor(null)
+                            })
+                          }}
+                          onRequestUnsend={emoji => {
+                            setReactFor(null)
+                            confirmUnsendReaction(() => {
+                              void reactToMessage(item.id, emoji)
+                            })
                           }}
                         />
                       </Box>
-                    </Box>
-                  ) : (
-                    <Pressable
-                      onPress={() =>
-                        setPendingImages(current =>
-                          current.filter(row => row.key !== pending.key),
-                        )
+                    ) : null}
+                    <GHPressable
+                      disabled={
+                        item.kind === 'unsent' || item.kind === 'system'
                       }
-                      hitSlop={8}
+                      onLongPress={() => {
+                        const text = (item.message || '').trim()
+                        const buttons: Array<{
+                          text: string
+                          style?: 'cancel' | 'destructive' | 'default'
+                          onPress?: () => void
+                        }> = []
+                        if (item.kind !== 'unsent' && item.kind !== 'system') {
+                          buttons.push({
+                            text: 'Reply',
+                            onPress: () => setReplyTo(item),
+                          })
+                          if (!mine) {
+                            buttons.push({
+                              text: 'React',
+                              onPress: () => setReactFor(item.id),
+                            })
+                          }
+                        }
+                        if (text) {
+                          buttons.push({
+                            text: 'Copy',
+                            onPress: () => {
+                              void Clipboard.setStringAsync(text)
+                            },
+                          })
+                        }
+                        if (mine) {
+                          buttons.push({
+                            text: 'Unsend',
+                            style: 'destructive',
+                            onPress: () => {
+                              const messageId = item.id
+                              void account
+                                .PostConversation(conversationId, {
+                                  action: 'unsend',
+                                  messageId,
+                                })
+                                .then(res => {
+                                  if (res?.status !== 'ok') return
+                                  const serverMessage = res.data?.message as
+                                    ChatMessage | undefined
+                                  setMessages(current => {
+                                    const next = current.map(row => {
+                                      if (row.id !== messageId) return row
+                                      if (serverMessage) {
+                                        return {
+                                          ...row,
+                                          ...serverMessage,
+                                          kind: 'unsent' as const,
+                                        }
+                                      }
+                                      return {
+                                        ...row,
+                                        kind: 'unsent' as const,
+                                        unsent_at:
+                                          res.data?.unsent_at ||
+                                          new Date().toISOString(),
+                                      }
+                                    })
+                                    if (me) {
+                                      void writeThreadCache(
+                                        me,
+                                        conversationId,
+                                        next,
+                                        detail,
+                                      )
+                                    }
+                                    return next
+                                  })
+                                })
+                            },
+                          })
+                        }
+                        if (buttons.length === 0) return
+                        buttons.push({text: 'Cancel', style: 'cancel'})
+                        Alert.alert('Message', undefined, buttons)
+                      }}
+                      delayLongPress={350}>
+                      <Box
+                        style={(() => {
+                          const stickerOnly =
+                            Boolean(item.sticker) &&
+                            !item.message &&
+                            !(item.attachments || []).length &&
+                            !item.link_preview &&
+                            !item.reply
+                          if (stickerOnly) {
+                            return {
+                              backgroundColor: 'transparent',
+                              borderRadius: 0,
+                              borderWidth: 0,
+                              paddingHorizontal: 0,
+                              paddingVertical: 0,
+                            }
+                          }
+                          return {
+                            backgroundColor: mine ? colors.mine : colors.card,
+                            borderRadius: 14,
+                            borderWidth: mine ? 0 : 1,
+                            borderColor: colors.line,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                          }
+                        })()}>
+                        {item.reply ? (
+                          <ReplyQuote
+                            name={item.reply.sender_nickname || 'Player'}
+                            picture={resolveReplyPicture(
+                              item.reply,
+                              messages,
+                              detail?.members || [],
+                            )}
+                            preview={replyPreviewText(item.reply)}
+                            accent={colors.accent}
+                            ink={colors.ink}
+                            muted={colors.muted}
+                            dark={colors.dark}
+                          />
+                        ) : null}
+                        {item.sticker ? (
+                          <MessageSticker
+                            uri={mediaUrl(item.sticker.image_url, apiBase)}
+                            stickerKey={item.sticker.key}
+                            label={item.sticker.label}
+                            animated={Boolean(item.sticker.animated)}
+                            headers={headers}
+                            size={140}
+                          />
+                        ) : null}
+                        {(() => {
+                          const imageFiles = (item.attachments || []).filter(
+                            file => file.kind === 'image',
+                          )
+                          const otherFiles = (item.attachments || []).filter(
+                            file => file.kind !== 'image',
+                          )
+                          return (
+                            <>
+                              <MessageImageGrid
+                                images={imageFiles.map(file => ({
+                                  id: file.id,
+                                  uri: mediaUrl(file.url, apiBase),
+                                }))}
+                                headers={headers}
+                                hasCaption={Boolean(item.message)}
+                              />
+                              {otherFiles.map(file =>
+                                file.kind === 'audio' ? (
+                                  <VoiceMessagePlayer
+                                    key={file.id}
+                                    uri={mediaUrl(file.url, apiBase)}
+                                    authToken={token}
+                                    seed={file.id}
+                                    accent={colors.accent}
+                                    muted={colors.muted}
+                                    track={colors.line}
+                                    mine={mine}
+                                  />
+                                ) : (
+                                  <RNText key={file.id}>{file.filename}</RNText>
+                                ),
+                              )}
+                            </>
+                          )
+                        })()}
+                        {item.message ? (
+                          <MessageLinkBody
+                            text={item.message}
+                            ink={colors.ink}
+                            accent={colors.link}
+                            muted={colors.muted}
+                            card={colors.card}
+                            line={colors.line}
+                            preview={item.link_preview}
+                          />
+                        ) : item.link_preview ? (
+                          <MessageLinkBody
+                            text=""
+                            ink={colors.ink}
+                            accent={colors.link}
+                            muted={colors.muted}
+                            card={colors.card}
+                            line={colors.line}
+                            preview={item.link_preview}
+                          />
+                        ) : null}
+                      </Box>
+                    </GHPressable>
+                    {item.kind === 'unsent' ? (
+                      <RNText
+                        style={{
+                          marginTop: 4,
+                          fontSize: 12,
+                          color: colors.muted,
+                          textAlign: mine ? 'right' : 'left',
+                        }}>
+                        {`Unsent${
+                          formatMsgTime(item.unsent_at)
+                            ? ` ${formatMsgTime(item.unsent_at)}`
+                            : ''
+                        }`}
+                      </RNText>
+                    ) : null}
+                    <MessageReactions
+                      messageId={item.id}
+                      reactions={item.reactions || []}
+                      alignEnd={mine}
+                      canReact={false}
+                      mode="chips"
+                      onReact={reactToMessage}
+                    />
+                  </Box>
+                  {!mine &&
+                  item.kind !== 'unsent' &&
+                  formatMsgTime(item.created_at) ? (
+                    <RNText
+                      numberOfLines={1}
                       style={{
-                        position: 'absolute',
-                        top: 2,
-                        right: 2,
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        backgroundColor: colors.ink,
+                        fontSize: 11,
+                        color: colors.muted,
+                        flexShrink: 0,
+                        alignSelf: 'flex-end',
+                        marginBottom: 2,
+                      }}>
+                      {formatMsgTime(item.created_at)}
+                    </RNText>
+                  ) : null}
+                  {showAvatar && mine ? (
+                    <StaffAvatar
+                      name={item.sender_nickname || 'Player'}
+                      picture={item.sender_profile_picture}
+                      accent={colors.accent}
+                      border={colors.page}
+                    />
+                  ) : null}
+                </Box>
+              </Box>
+            )
+          }}
+        />
+        {suggestions.length > 0 && false ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{
+              maxHeight: 76,
+              borderTopWidth: 1,
+              borderTopColor: colors.line,
+              backgroundColor: colors.card,
+            }}
+            contentContainerStyle={{
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              alignItems: 'center',
+              gap: 6,
+            }}>
+            {suggestions.map(sticker => (
+              <MessageSticker
+                key={sticker.id}
+                uri={mediaUrl(sticker.image_url, apiBase)}
+                stickerKey={sticker.key}
+                label={sticker.label}
+                animated={Boolean(sticker.animated)}
+                headers={headers}
+                size={64}
+                onPress={() => {
+                  setText('')
+                  setSuggestions([])
+                  void send({stickerId: sticker.id, body: ''})
+                }}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+        {showStickers ? (
+          <ScrollView
+            style={{
+              maxHeight: 220,
+              borderTopWidth: 1,
+              borderTopColor: colors.line,
+              backgroundColor: colors.card,
+            }}
+            contentContainerStyle={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              paddingHorizontal: 10,
+              paddingVertical: 8,
+              gap: 8,
+            }}
+            keyboardShouldPersistTaps="handled">
+            {stickers.map(sticker => (
+              <MessageSticker
+                key={sticker.id}
+                uri={mediaUrl(sticker.image_url, apiBase)}
+                stickerKey={sticker.key}
+                label={sticker.label}
+                animated={Boolean(sticker.animated)}
+                headers={headers}
+                size={72}
+                onPress={() => {
+                  setShowStickers(false)
+                  void send({stickerId: sticker.id, body: ''})
+                }}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+        <Box
+          style={{
+            paddingBottom: composerBottomPad,
+            backgroundColor: colors.card,
+          }}>
+          {detail?.speak_muted ? (
+            <Box
+              onLayout={event =>
+                setComposerHeight(event.nativeEvent.layout.height)
+              }
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                backgroundColor: colors.card,
+              }}>
+              <Text style={{color: colors.muted, textAlign: 'center'}}>
+                You are muted in this chat
+              </Text>
+            </Box>
+          ) : (
+            <Box
+              onLayout={event =>
+                setComposerHeight(event.nativeEvent.layout.height)
+              }
+              style={{
+                paddingHorizontal: 8,
+                paddingTop: 8,
+                paddingBottom: 8,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                backgroundColor: colors.card,
+              }}>
+              {replyTo ? (
+                <Box
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: 8,
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 8,
+                    borderLeftWidth: 3,
+                    borderLeftColor: colors.accent,
+                    backgroundColor: colors.page,
+                  }}>
+                  {(() => {
+                    const picture =
+                      replyTo.sender_profile_picture ||
+                      detail?.members.find(
+                        m => m.player_id === replyTo.from_player_id,
+                      )?.profile_picture ||
+                      null
+                    const name = replyTo.sender_nickname || 'Player'
+                    return picture ? (
+                      <Image
+                        source={{uri: config.profileUrl + picture}}
+                        style={{width: 28, height: 28, borderRadius: 14}}
+                      />
+                    ) : (
+                      <Box
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 14,
+                          backgroundColor: colors.accent,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <RNText
+                          style={{
+                            color: '#fff',
+                            fontWeight: '700',
+                            fontSize: 12,
+                          }}>
+                          {(name.trim()[0] || '?').toUpperCase()}
+                        </RNText>
+                      </Box>
+                    )
+                  })()}
+                  <Box style={{flex: 1, minWidth: 0}}>
+                    <Text
+                      className="text-xs"
+                      style={{color: colors.ink, fontWeight: '600'}}
+                      numberOfLines={1}>
+                      {replyTo.sender_nickname || 'Player'}
+                    </Text>
+                    <Text
+                      className="text-xs"
+                      style={{color: colors.muted}}
+                      numberOfLines={1}>
+                      {oneLineQuote(replyTo)}
+                    </Text>
+                  </Box>
+                  <Pressable
+                    onPress={() => setReplyTo(null)}
+                    accessibilityLabel="Cancel reply"
+                    hitSlop={8}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Ionicons name="close" size={18} color={colors.muted} />
+                  </Pressable>
+                </Box>
+              ) : null}
+              {pendingImages.length > 0 ? (
+                <Box
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    marginBottom: 8,
+                  }}>
+                  {pendingImages.map(pending => {
+                    const uploading = pending.progress != null
+                    const pct = Math.round((pending.progress || 0) * 100)
+                    return (
+                      <Box
+                        key={pending.key}
+                        style={{
+                          position: 'relative',
+                          width: 64,
+                          height: 64,
+                          borderRadius: 10,
+                          overflow: 'hidden',
+                        }}>
+                        <Image
+                          source={{uri: pending.localUri}}
+                          style={{width: 64, height: 64}}
+                        />
+                        {uploading ? (
+                          <Box
+                            style={{
+                              position: 'absolute',
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              backgroundColor: 'rgba(15,23,42,0.45)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <ActivityIndicator size="small" color="#fff" />
+                            <RNText
+                              style={{
+                                marginTop: 4,
+                                color: '#fff',
+                                fontSize: 10,
+                                fontWeight: '700',
+                              }}>
+                              {`${pct}%`}
+                            </RNText>
+                            <Box
+                              style={{
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                height: 3,
+                                backgroundColor: 'rgba(255,255,255,0.25)',
+                              }}>
+                              <Box
+                                style={{
+                                  width: `${pct}%`,
+                                  height: 3,
+                                  backgroundColor: colors.accent,
+                                }}
+                              />
+                            </Box>
+                          </Box>
+                        ) : (
+                          <Pressable
+                            onPress={() =>
+                              setPendingImages(current =>
+                                current.filter(row => row.key !== pending.key),
+                              )
+                            }
+                            hitSlop={8}
+                            style={{
+                              position: 'absolute',
+                              top: 2,
+                              right: 2,
+                              width: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              backgroundColor: colors.ink,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Ionicons
+                              name="close"
+                              size={12}
+                              color={colors.page}
+                            />
+                          </Pressable>
+                        )}
+                      </Box>
+                    )
+                  })}
+                </Box>
+              ) : null}
+              {isDictating || isVoiceRecording ? (
+                <SpeechLevelMeter
+                  level={inputLevel}
+                  activeColor={colors.accent}
+                  idleColor={colors.line}
+                  label={
+                    isDictating
+                      ? 'Listening — speak now, then tap stop'
+                      : 'Recording voice message'
+                  }
+                  LabelComponent={Text}
+                />
+              ) : null}
+              <Box
+                style={{flexDirection: 'row', alignItems: 'flex-end', gap: 6}}>
+                <Box style={{width: 98}}>
+                  <Box style={{flexDirection: 'row'}}>
+                    <TouchableOpacity
+                      accessibilityLabel="Voice message"
+                      disabled={isDictating}
+                      onPress={() => {
+                        if (isVoiceRecording) {
+                          void finishVoiceMessage()
+                          return
+                        }
+                        stopDictate()
+                        void startVoiceRecording()
+                      }}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: isDictating ? 0.4 : 1,
+                      }}>
+                      <Ionicons
+                        name={isVoiceRecording ? 'stop' : 'mic-outline'}
+                        size={20}
+                        color={isVoiceRecording ? colors.accent : iconColor}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => void pickImage()}
+                      style={{
+                        width: 34,
+                        height: 34,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
-                      <Ionicons name="close" size={12} color={colors.page} />
-                    </Pressable>
-                  )}
-                </Box>
-              )
-            })}
-          </Box>
-        ) : null}
-        {isDictating || isVoiceRecording ? (
-          <SpeechLevelMeter
-            level={inputLevel}
-            activeColor={colors.accent}
-            idleColor={colors.line}
-            label={
-              isDictating
-                ? 'Listening — speak now, then tap stop'
-                : 'Recording voice message'
-            }
-            LabelComponent={Text}
-          />
-        ) : null}
-        <Box style={{flexDirection: 'row', alignItems: 'flex-end', gap: 6}}>
-        <Box style={{width: 68}}>
-          <Box style={{flexDirection: 'row'}}>
-            <TouchableOpacity
-              accessibilityLabel="Voice message"
-              disabled={isDictating}
-              onPress={() => {
-                if (isVoiceRecording) {
-                  void finishVoiceMessage()
-                  return
-                }
-                stopDictate()
-                void startVoiceRecording()
-              }}
-              style={{
-                width: 34,
-                height: 34,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: isDictating ? 0.4 : 1,
-              }}>
-              <Ionicons
-                name={isVoiceRecording ? 'stop' : 'mic-outline'}
-                size={20}
-                color={isVoiceRecording ? colors.accent : iconColor}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => void pickImage()}
-              style={{
-                width: 34,
-                height: 34,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Ionicons name="image-outline" size={20} color={iconColor} />
-            </TouchableOpacity>
-          </Box>
-          <Box style={{flexDirection: 'row'}}>
+                      <Ionicons
+                        name="image-outline"
+                        size={20}
+                        color={iconColor}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityLabel="Voice typing"
+                      disabled={isVoiceRecording}
+                      onPress={() => {
+                        void toggleDictate()
+                      }}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: isVoiceRecording ? 0.4 : 1,
+                      }}>
+                      <Ionicons
+                        name={
+                          isDictating
+                            ? 'stop-circle'
+                            : 'chatbubble-ellipses-outline'
+                        }
+                        size={20}
+                        color={isDictating ? colors.accent : iconColor}
+                      />
+                    </TouchableOpacity>
+                  </Box>
+                  {/*
+                  <Box style={{flexDirection: 'row'}}>
             <TouchableOpacity
               onPress={async () => {
                 const opening = !showStickers
@@ -1846,95 +2015,81 @@ export default function ConversationScreen() {
                 color={showStickers ? colors.accent : iconColor}
               />
             </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityLabel="Voice typing"
-              disabled={isVoiceRecording}
-              onPress={() => {
-                void toggleDictate()
-              }}
-              style={{
-                width: 34,
-                height: 34,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: isVoiceRecording ? 0.4 : 1,
-              }}>
-              <Ionicons
-                name={isDictating ? 'stop-circle' : 'chatbubble-ellipses-outline'}
-                size={20}
-                color={isDictating ? colors.accent : iconColor}
-              />
-            </TouchableOpacity>
-          </Box>
-        </Box>
-        <TextInput
-          value={text}
-          onChangeText={value => {
-            setText(value)
-            socketRef.current?.emit('conversation-typing', {conversationId, typing: true})
-          }}
-          placeholder={
-            isDictating ? 'Listening… tap stop when done' : 'Enter a message'
-          }
-          placeholderTextColor={colors.muted}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
-          underlineColorAndroid="transparent"
-          style={{
-            flex: 1,
-            minHeight: 66,
-            maxHeight: 66,
-            borderWidth: 1,
-            borderColor: isDictating ? colors.accent : colors.line,
-            borderRadius: 8,
-            paddingHorizontal: 12,
-            paddingTop: 8,
-            paddingBottom: 8,
-            color: colors.ink,
-            backgroundColor: colors.page,
-          }}
-        />
-        <TouchableOpacity
-          onPress={() => void send()}
-          disabled={sendingMedia || isDictating}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.accent,
-            opacity: sendingMedia || isDictating ? 0.6 : 1,
-          }}>
-          {sendingMedia ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Ionicons name="send" size={18} color="#fff" />
+            */}
+                </Box>
+                <TextInput
+                  value={text}
+                  onChangeText={value => {
+                    setText(value)
+                    socketRef.current?.emit('conversation-typing', {
+                      conversationId,
+                      typing: true,
+                    })
+                  }}
+                  placeholder={
+                    isDictating
+                      ? 'Listening… tap stop when done'
+                      : 'Enter a message'
+                  }
+                  placeholderTextColor={colors.muted}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  underlineColorAndroid="transparent"
+                  style={{
+                    flex: 1,
+                    minHeight: 66,
+                    maxHeight: 66,
+                    borderWidth: 1,
+                    borderColor: isDictating ? colors.accent : colors.line,
+                    borderRadius: 8,
+                    paddingHorizontal: 12,
+                    paddingTop: 8,
+                    paddingBottom: 8,
+                    color: colors.ink,
+                    backgroundColor: colors.page,
+                  }}
+                />
+                <TouchableOpacity
+                  onPress={() => void send()}
+                  disabled={sendingMedia || isDictating}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: colors.accent,
+                    opacity: sendingMedia || isDictating ? 0.6 : 1,
+                  }}>
+                  {sendingMedia ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Ionicons name="send" size={18} color="#fff" />
+                  )}
+                </TouchableOpacity>
+              </Box>
+            </Box>
           )}
-        </TouchableOpacity>
         </Box>
       </Box>
-      )}
-      </Box>
-    </Box>
-    <GroupMemberList
-      open={membersOpen}
-      title={detail?.title || title}
-      members={detail?.members || []}
-      onClose={() => setMembersOpen(false)}
-    />
-    <ConversationDetails
-      open={detailsOpen}
-      detail={detail}
-      me={me}
-      onClose={() => setDetailsOpen(false)}
-      onChanged={() => void load()}
-      onFlags={patch =>
-        setDetail(current => (current ? {...current, ...patch} : current))
-      }
-      onLeft={() => router.back()}
-    />
+      <GroupMemberList
+        open={membersOpen}
+        title={detail?.title || title}
+        members={detail?.members || []}
+        onClose={() => setMembersOpen(false)}
+      />
+      <ConversationDetails
+        open={detailsOpen}
+        detail={detail}
+        me={me}
+        onClose={() => setDetailsOpen(false)}
+        onChanged={() => void load()}
+        onFlags={patch =>
+          setDetail(current => (current ? {...current, ...patch} : current))
+        }
+        onLeft={() => router.back()}
+      />
     </>
   )
 }
@@ -1976,7 +2131,11 @@ function ConversationDetails({
 
   if (!detail) return null
 
-  async function flags(body: {muted?: boolean; pinned?: boolean; archived?: boolean}) {
+  async function flags(body: {
+    muted?: boolean
+    pinned?: boolean
+    archived?: boolean
+  }) {
     if (body.pinned != null) setPinned(body.pinned)
     if (body.muted != null) setMuted(body.muted)
     if (body.pinned != null || body.muted != null) {
@@ -1985,7 +2144,10 @@ function ConversationDetails({
         ...(body.muted != null ? {muted: body.muted} : null),
       })
     }
-    const res = await account.PostConversation(detail!.id, {action: 'flags', ...body})
+    const res = await account.PostConversation(detail!.id, {
+      action: 'flags',
+      ...body,
+    })
     if (res?.status === 'ok') {
       const confirmedPinned =
         typeof res.pinned === 'boolean'
@@ -2002,8 +2164,12 @@ function ConversationDetails({
       if (typeof confirmedPinned === 'boolean') setPinned(confirmedPinned)
       if (typeof confirmedMuted === 'boolean') setMuted(confirmedMuted)
       onFlags?.({
-        ...(typeof confirmedPinned === 'boolean' ? {pinned: confirmedPinned} : null),
-        ...(typeof confirmedMuted === 'boolean' ? {muted: confirmedMuted} : null),
+        ...(typeof confirmedPinned === 'boolean'
+          ? {pinned: confirmedPinned}
+          : null),
+        ...(typeof confirmedMuted === 'boolean'
+          ? {muted: confirmedMuted}
+          : null),
       })
       const conversationId = Number(detail!.id)
       dispatch({
@@ -2013,8 +2179,12 @@ function ConversationDetails({
           if (id !== conversationId) return thread
           return {
             ...thread,
-            ...(typeof confirmedMuted === 'boolean' ? {muted: confirmedMuted} : null),
-            ...(typeof confirmedPinned === 'boolean' ? {pinned: confirmedPinned} : null),
+            ...(typeof confirmedMuted === 'boolean'
+              ? {muted: confirmedMuted}
+              : null),
+            ...(typeof confirmedPinned === 'boolean'
+              ? {pinned: confirmedPinned}
+              : null),
             ...(body.archived != null ? {archived: body.archived} : null),
           }
         }),
@@ -2035,9 +2205,17 @@ function ConversationDetails({
   }
 
   return (
-    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={{flex: 1, backgroundColor: 'rgba(15,23,42,0.35)'}} onPress={onClose} />
-      <ScrollView style={{maxHeight: '70%', backgroundColor: colors.card, padding: 16}}>
+    <Modal
+      visible={open}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}>
+      <Pressable
+        style={{flex: 1, backgroundColor: 'rgba(15,23,42,0.35)'}}
+        onPress={onClose}
+      />
+      <ScrollView
+        style={{maxHeight: '70%', backgroundColor: colors.card, padding: 16}}>
         <Box
           style={{
             flexDirection: 'row',
@@ -2067,79 +2245,83 @@ function ConversationDetails({
           </Pressable>
         </Box>
         {detail.members.map(member => {
-          const blocked = (detail.blocked_player_ids || []).includes(member.player_id)
+          const blocked = (detail.blocked_player_ids || []).includes(
+            member.player_id,
+          )
           const canMute =
             detail.can_mute_members &&
             member.player_id !== me &&
             member.staff_role !== 'captain'
           return (
-          <Box
-            key={member.player_id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingVertical: 4,
-            }}>
-            {detail.system_key || detail.kind === 'direct' ? (
-              <StaffAvatar
-                name={member.nickname || 'Player'}
-                picture={member.profile_picture}
-                staff={member.staff_role}
-                accent={colors.accent}
-                border={colors.card}
-              />
-            ) : null}
-            <Text style={{flex: 1, paddingVertical: 4}}>
-              {member.nickname}
-              {member.role === 'owner' ? ' · owner' : ''}
-              {member.speak_muted ? ' · muted' : ''}
-              {blocked ? ' · blocked' : ''}
-            </Text>
-            {canMute ? (
-              <Pressable
-                onPress={() =>
-                  void account
-                    .PostConversation(detail.id, {
-                      action: member.speak_muted ? 'unmute_member' : 'mute_member',
-                      playerId: member.player_id,
-                    })
-                    .then(res => {
-                      if (res?.status !== 'ok') {
-                        Alert.alert(
-                          member.speak_muted
-                            ? 'Could not unmute member'
-                            : 'Could not mute member',
-                        )
-                        return
-                      }
-                      onChanged()
-                    })
-                }
-                style={{paddingVertical: 4, paddingHorizontal: 8}}>
-                <Text style={{color: colors.accent}}>
-                  {member.speak_muted ? 'Unmute' : 'Mute'}
-                </Text>
-              </Pressable>
-            ) : null}
-            {blocked ? (
-              <Pressable
-                onPress={() =>
-                  void account
-                    .PostConversation(detail.id, {
-                      action: 'unblock',
-                      playerId: member.player_id,
-                    })
-                    .then(res => {
-                      if (res?.status !== 'ok') return
-                      onChanged()
-                    })
-                }
-                style={{paddingVertical: 4, paddingHorizontal: 8}}>
-                <Text style={{color: colors.accent}}>Unblock</Text>
-              </Pressable>
-            ) : null}
-          </Box>
+            <Box
+              key={member.player_id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingVertical: 4,
+              }}>
+              {detail.system_key || detail.kind === 'direct' ? (
+                <StaffAvatar
+                  name={member.nickname || 'Player'}
+                  picture={member.profile_picture}
+                  staff={member.staff_role}
+                  accent={colors.accent}
+                  border={colors.card}
+                />
+              ) : null}
+              <Text style={{flex: 1, paddingVertical: 4}}>
+                {member.nickname}
+                {member.role === 'owner' ? ' · owner' : ''}
+                {member.speak_muted ? ' · muted' : ''}
+                {blocked ? ' · blocked' : ''}
+              </Text>
+              {canMute ? (
+                <Pressable
+                  onPress={() =>
+                    void account
+                      .PostConversation(detail.id, {
+                        action: member.speak_muted
+                          ? 'unmute_member'
+                          : 'mute_member',
+                        playerId: member.player_id,
+                      })
+                      .then(res => {
+                        if (res?.status !== 'ok') {
+                          Alert.alert(
+                            member.speak_muted
+                              ? 'Could not unmute member'
+                              : 'Could not mute member',
+                          )
+                          return
+                        }
+                        onChanged()
+                      })
+                  }
+                  style={{paddingVertical: 4, paddingHorizontal: 8}}>
+                  <Text style={{color: colors.accent}}>
+                    {member.speak_muted ? 'Unmute' : 'Mute'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {blocked ? (
+                <Pressable
+                  onPress={() =>
+                    void account
+                      .PostConversation(detail.id, {
+                        action: 'unblock',
+                        playerId: member.player_id,
+                      })
+                      .then(res => {
+                        if (res?.status !== 'ok') return
+                        onChanged()
+                      })
+                  }
+                  style={{paddingVertical: 4, paddingHorizontal: 8}}>
+                  <Text style={{color: colors.accent}}>Unblock</Text>
+                </Pressable>
+              ) : null}
+            </Box>
           )
         })}
         {detail.can_edit_photo ? (
@@ -2174,11 +2356,15 @@ function ConversationDetails({
           </Pressable>
         ) : null}
         {detail.system_key ? null : (
-          <Pressable onPress={() => void flags({archived: true})} style={{paddingVertical: 12}}>
+          <Pressable
+            onPress={() => void flags({archived: true})}
+            style={{paddingVertical: 12}}>
             <Text style={{color: colors.accent}}>Archive</Text>
           </Pressable>
         )}
-        {detail.kind === 'group' && detail.role === 'owner' && !detail.system_key ? (
+        {detail.kind === 'group' &&
+        detail.role === 'owner' &&
+        !detail.system_key ? (
           <>
             <TextInput
               value={title}
@@ -2231,11 +2417,16 @@ function ConversationDetails({
                 key={player.id}
                 onPress={() =>
                   void account
-                    .PostConversation(detail.id, {action: 'invite', memberIds: [player.id]})
+                    .PostConversation(detail.id, {
+                      action: 'invite',
+                      memberIds: [player.id],
+                    })
                     .then(onChanged)
                 }
                 style={{paddingVertical: 10}}>
-                <Text style={{color: colors.accent}}>Invite {player.nickname}</Text>
+                <Text style={{color: colors.accent}}>
+                  Invite {player.nickname}
+                </Text>
               </Pressable>
             ))}
           </>
@@ -2243,13 +2434,17 @@ function ConversationDetails({
         {detail.kind === 'group' && !detail.system_key ? (
           <Pressable
             onPress={() =>
-              void account.PostConversation(detail.id, {action: 'leave'}).then(onLeft)
+              void account
+                .PostConversation(detail.id, {action: 'leave'})
+                .then(onLeft)
             }
             style={{paddingVertical: 12}}>
             <Text style={{color: '#b42318'}}>Leave group</Text>
           </Pressable>
         ) : null}
-        <Pressable onPress={onClose} style={{paddingVertical: 12, marginBottom: 24}}>
+        <Pressable
+          onPress={onClose}
+          style={{paddingVertical: 12, marginBottom: 24}}>
           <Text>Close</Text>
         </Pressable>
       </ScrollView>
