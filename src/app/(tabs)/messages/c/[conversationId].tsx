@@ -1754,73 +1754,98 @@ export default function ConversationScreen() {
             LabelComponent={Text}
           />
         ) : null}
-        <Box style={{flexDirection: 'row', alignItems: 'flex-end', gap: 4}}>
-        <TouchableOpacity
-          accessibilityLabel="Voice message"
-          disabled={isDictating}
-          onPress={() => {
-            if (isVoiceRecording) {
-              void finishVoiceMessage()
-              return
-            }
-            stopDictate()
-            void startVoiceRecording()
-          }}
-          style={{
-            width: 36,
-            height: 36,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: isDictating ? 0.4 : 1,
-          }}>
-          <Ionicons
-            name={isVoiceRecording ? 'stop' : 'mic-outline'}
-            size={22}
-            color={isVoiceRecording ? colors.accent : iconColor}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => void pickImage()}
-          style={{width: 36, height: 36, alignItems: 'center', justifyContent: 'center'}}>
-          <Ionicons name="image-outline" size={22} color={iconColor} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={async () => {
-            setShowStickers(value => !value)
-            if (stickers.length === 0) {
-              const tokenValue = token || (await AsyncStorage.getItem('jwt')) || ''
-              const base = apiBase.replace(/\/$/, '')
-              const res = await fetch(base + '/message/stickers', {
-                headers: {Authorization: `Bearer ${tokenValue}`},
-              })
-              const data = await res.json()
-              if (data.status === 'ok') {
-                setStickers(data.data.flatMap((pack: {stickers: typeof stickers}) => pack.stickers))
-              }
-            }
-          }}
-          style={{width: 36, height: 36, alignItems: 'center', justifyContent: 'center'}}>
-          <Ionicons name="happy-outline" size={22} color={showStickers ? colors.accent : iconColor} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          accessibilityLabel="Voice typing"
-          disabled={isVoiceRecording}
-          onPress={() => {
-            void toggleDictate()
-          }}
-          style={{
-            width: 36,
-            height: 36,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: isVoiceRecording ? 0.4 : 1,
-          }}>
-          <Ionicons
-            name={isDictating ? 'stop-circle' : 'chatbubble-ellipses-outline'}
-            size={22}
-            color={isDictating ? colors.accent : iconColor}
-          />
-        </TouchableOpacity>
+        <Box style={{flexDirection: 'row', alignItems: 'flex-end', gap: 6}}>
+        <Box style={{width: 68}}>
+          <Box style={{flexDirection: 'row'}}>
+            <TouchableOpacity
+              accessibilityLabel="Voice message"
+              disabled={isDictating}
+              onPress={() => {
+                if (isVoiceRecording) {
+                  void finishVoiceMessage()
+                  return
+                }
+                stopDictate()
+                void startVoiceRecording()
+              }}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: isDictating ? 0.4 : 1,
+              }}>
+              <Ionicons
+                name={isVoiceRecording ? 'stop' : 'mic-outline'}
+                size={20}
+                color={isVoiceRecording ? colors.accent : iconColor}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => void pickImage()}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons name="image-outline" size={20} color={iconColor} />
+            </TouchableOpacity>
+          </Box>
+          <Box style={{flexDirection: 'row'}}>
+            <TouchableOpacity
+              onPress={async () => {
+                setShowStickers(value => !value)
+                if (stickers.length === 0) {
+                  const tokenValue =
+                    token || (await AsyncStorage.getItem('jwt')) || ''
+                  const base = apiBase.replace(/\/$/, '')
+                  const res = await fetch(base + '/message/stickers', {
+                    headers: {Authorization: `Bearer ${tokenValue}`},
+                  })
+                  const data = await res.json()
+                  if (data.status === 'ok') {
+                    setStickers(
+                      data.data.flatMap(
+                        (pack: {stickers: typeof stickers}) => pack.stickers,
+                      ),
+                    )
+                  }
+                }
+              }}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons
+                name="happy-outline"
+                size={20}
+                color={showStickers ? colors.accent : iconColor}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel="Voice typing"
+              disabled={isVoiceRecording}
+              onPress={() => {
+                void toggleDictate()
+              }}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: isVoiceRecording ? 0.4 : 1,
+              }}>
+              <Ionicons
+                name={isDictating ? 'stop-circle' : 'chatbubble-ellipses-outline'}
+                size={20}
+                color={isDictating ? colors.accent : iconColor}
+              />
+            </TouchableOpacity>
+          </Box>
+        </Box>
         <TextInput
           value={text}
           onChangeText={value => {

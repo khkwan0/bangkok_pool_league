@@ -278,7 +278,6 @@ export default function Messages({
               className="flex-1 text-sm"
               style={{color: colors.muted}}
               numberOfLines={1}>
-              {isMuted ? 'Muted · ' : ''}
               {lastMessagePreview}
             </Text>
             {unreadCount > 0 ? (
