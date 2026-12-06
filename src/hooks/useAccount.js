@@ -528,9 +528,12 @@ export const useAccount = () => {
     }
   }
 
-  async function OpenConversation(conversationId, before) {
+  async function OpenConversation(conversationId, before, after) {
     try {
-      const query = before ? `?before=${before}` : ''
+      const params = new URLSearchParams()
+      if (before) params.set('before', String(before))
+      if (after) params.set('after', String(after))
+      const query = params.toString() ? `?${params}` : ''
       return await Get(`/message/conversations/${conversationId}${query}`)
     } catch (e) {
       console.log(e)
@@ -558,8 +561,21 @@ export const useAccount = () => {
       } catch {
         // ignore
       }
+      const looksImage =
+        String(mime || '').startsWith('image/') ||
+        /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(String(name || uri))
+      let uploadUri = uri
+      // Chat attachments require a jpeg/png/gif/webp name+type; normalize photos
+      // (including HEIC) the same way avatar upload does.
+      if (looksImage) {
+        const jpeg = await manipulateAsync(uri, [], {
+          compress: 0.9,
+          format: SaveFormat.JPEG,
+        })
+        uploadUri = jpeg.uri
+      }
       const data = new FormData()
-      data.append('file', new File(uri))
+      data.append('file', new File(uploadUri))
       const res = await fetch(apiDomain + '/message/attachments', {
         method: 'POST',
         body: data,
@@ -568,7 +584,11 @@ export const useAccount = () => {
           Authorization: 'Bearer ' + token,
         },
       })
-      return await res.json()
+      const json = await res.json().catch(() => ({status: 'error'}))
+      if (!res.ok && !json?.status) {
+        return {status: 'error', error: json?.error || 'request_failed'}
+      }
+      return json
     } catch (e) {
       console.log(e)
       return {status: 'error'}
@@ -578,6 +598,51 @@ export const useAccount = () => {
   async function EnsureDirectConversation(playerId) {
     try {
       return await Post('/message/conversations', {kind: 'direct', playerId})
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function CreateGroupConversation(title, memberIds) {
+    try {
+      return await Post('/message/conversations', {kind: 'group', title, memberIds})
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function SearchChatPlayers(query) {
+    try {
+      return await Get(`/message/players?q=${encodeURIComponent(query)}`)
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function GetBlockedPlayers() {
+    try {
+      return await Get('/message/blocks')
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function BlockPlayer(playerId) {
+    try {
+      return await Post('/message/blocks', {action: 'block', playerId})
+    } catch (e) {
+      console.log(e)
+      return {status: 'error'}
+    }
+  }
+
+  async function UnblockPlayer(playerId) {
+    try {
+      return await Post('/message/blocks', {action: 'unblock', playerId})
     } catch (e) {
       console.log(e)
       return {status: 'error'}
@@ -835,6 +900,11 @@ export const useAccount = () => {
     OpenConversation,
     PostConversation,
     EnsureDirectConversation,
+    CreateGroupConversation,
+    SearchChatPlayers,
+    GetBlockedPlayers,
+    BlockPlayer,
+    UnblockPlayer,
     UploadChatFile,
     GetMessageThreads,
     GetMessages,
