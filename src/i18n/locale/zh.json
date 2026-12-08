@@ -410,6 +410,7 @@
   "login_by_user_id": "使用用户 ID 登录",
   "login_failed": "登录失败",
   "login_to_see_your_matches": "登录后查看你的比赛",
+  "please_login_to_view_messages": "请登录以查看您的消息。",
   "logout": "退出登录",
   "main_player_id": "主球员 ID",
   "map": "地图",
