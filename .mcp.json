@@ -1,8 +1,14 @@
 {
   "mcpServers": {
     "expo": {
-      "url": "https://mcp.expo.dev/mcp",
-      "headers": {}
+      "command": "/opt/homebrew/bin/npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.expo.dev/mcp",
+        "--header",
+        "Authorization: Bearer bffMn0uHJSxvaD_8WvnleYkC290sZgJPA5VDmYHh"
+      ]
     },
     "bkkleague": {
       "command": "node",
