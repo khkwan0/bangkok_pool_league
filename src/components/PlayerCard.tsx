@@ -1,20 +1,20 @@
-import {ThemedText as Text} from './ThemedText'
-import {useMatchContext} from '@/context/MatchContext'
-import {
-  useColorScheme,
-  Image,
-  View,
-  Pressable,
-  Modal,
-  StyleSheet,
-} from 'react-native'
-import {useRouter} from 'expo-router'
 import config from '@/config'
+import {useMatchContext} from '@/context/MatchContext'
 import {useTeams} from '@/hooks'
-import React from 'react'
-import {useTranslation} from 'react-i18next'
 import {MaterialCommunityIcons} from '@expo/vector-icons'
 import {LinearGradient} from 'expo-linear-gradient'
+import {useRouter} from 'expo-router'
+import React from 'react'
+import {useTranslation} from 'react-i18next'
+import {
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+} from 'react-native'
+import {ThemedText as Text} from './ThemedText'
 
 const ACCENTS = [
   '#3B82F6',
@@ -267,7 +267,9 @@ export default function PlayerCard({
               )}
             </Pressable>
 
-            <View style={styles.info}>
+            <Pressable
+              onPress={() => router.push(`/player/${playerId}` as any)}
+              style={styles.info}>
               <Text type="defaultSemiBold" numberOfLines={1}>
                 {nickname}
               </Text>
@@ -289,7 +291,7 @@ export default function PlayerCard({
                   {`#${playerId}`}
                 </Text>
               </View>
-            </View>
+            </Pressable>
 
             {onMerge ? (
               <Pressable

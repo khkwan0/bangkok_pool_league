@@ -1,12 +1,13 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import Row from '@/components/Row'
+import config from '@/config'
 import {RankingScoreInfoButton} from '@/components/Statistics/RankingScoreInfo'
 import StatsScopeChips from '@/components/Statistics/StatsScopeChips'
 import {ThemedText as Text} from '@/components/ThemedText'
 import {ThemedView as View} from '@/components/ThemedView'
 import {MiniSeasonChips} from '@/components/mini-leagues/MiniSeasonChips'
 import {useStatsScope} from '@/context/StatsScopeContext'
-import {useGuardedRelativePush} from '@/hooks/useGuardedRelativePush'
+import {useRouter} from 'expo-router'
 import {useLeagueSeasonSelection} from '@/hooks/useLeagueSeasonSelection'
 import {useNetwork} from '@/hooks/useNetwork'
 import {useTabListContentContainerStyle} from '@/hooks/useTabListContentContainerStyle'
@@ -15,10 +16,12 @@ import React, {useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {
   ActivityIndicator,
-  FlatList,
+  Image,
   Pressable,
   ScrollView,
-  type ViewToken,
+  SectionList,
+  TouchableHighlight,
+  useColorScheme,
 } from 'react-native'
 
 type PlayerRanking = {
@@ -115,47 +118,76 @@ function PlayerRow({
         ? player.winRatio.toFixed(2)
         : '0.00')
 
+  const colorScheme = useColorScheme()
   return (
-    <Pressable
+    <TouchableHighlight
       onPress={() => onPress(player.playerId)}
-      className="flex-row items-center py-3 px-4 border-b border-gray-200 dark:border-gray-700">
-      <View style={{flex: 1}}>
+      underlayColor={colorScheme === 'dark' ? '#4b5563' : '#cbd5e1'}
+      className="border-b border-gray-200 dark:border-gray-700">
+      <View
+        style={{backgroundColor: 'transparent'}}
+        className="flex-row items-center py-4 px-4">
+      <View style={{flex: 1, backgroundColor: 'transparent'}}>
         <Text className="font-medium">#{index + 1}</Text>
       </View>
-      <View style={{flex: 4}}>
-        <Text className="font-medium">{player.nickname}</Text>
+      <View
+        style={{
+          flex: 4,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          backgroundColor: 'transparent',
+        }}>
+        {player.profile_picture ? (
+          <Image
+            source={{
+              uri: player.profile_picture.startsWith('http')
+                ? player.profile_picture
+                : config.profileUrl + player.profile_picture,
+            }}
+            style={{width: 28, height: 28, borderRadius: 14}}
+          />
+        ) : (
+          <View
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colorScheme === 'dark' ? '#374151' : '#e5e7eb',
+            }}>
+            <Text className="text-xs font-semibold">
+              {player.nickname?.charAt(0)?.toUpperCase() ?? '?'}
+            </Text>
+          </View>
+        )}
+        <Text className="font-medium flex-shrink" numberOfLines={1}>
+          {player.nickname}
+        </Text>
       </View>
-      <View style={{flex: 1}} className="items-center">
+      <View style={{flex: 1, backgroundColor: 'transparent'}} className="items-center">
         <Text>{formatPoints(player.played)}</Text>
       </View>
-      <View style={{flex: 1}} className="items-center">
+      <View style={{flex: 1, backgroundColor: 'transparent'}} className="items-center">
         <Text>{formatPoints(player.won)}</Text>
       </View>
-      <View style={{flex: 1}} className="items-center">
+      <View style={{flex: 1, backgroundColor: 'transparent'}} className="items-center">
         <Text>{score}</Text>
       </View>
-    </Pressable>
+      </View>
+    </TouchableHighlight>
   )
 }
 
-function DivisionRankings({
-  data,
-  onPressPlayer,
-}: {
-  data: DivisionPlayerRankings
-  onPressPlayer: (playerId: number) => void
-}) {
+function DivisionHeader({divisionName}: {divisionName: string}) {
   const {t} = useTranslation()
 
-  if (data.players.length === 0) {
-    return null
-  }
-
   return (
-    <View className="mb-6">
+    <>
       <View className="px-4 py-3 bg-gray-100 dark:bg-gray-800">
         <Text type="title" className="text-lg font-bold">
-          {data.division_name}
+          {divisionName}
         </Text>
       </View>
       <View className="px-4 py-2 bg-gray-50 dark:bg-gray-900">
@@ -175,15 +207,7 @@ function DivisionRankings({
           </View>
         </Row>
       </View>
-      {data.players.map((player, index) => (
-        <PlayerRow
-          key={`player-${player.playerId}-${index}`}
-          player={player}
-          index={index}
-          onPress={onPressPlayer}
-        />
-      ))}
-    </View>
+    </>
   )
 }
 
@@ -201,17 +225,19 @@ export default function PlayerRankings({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedDivision, setSelectedDivision] = useState<string | null>(null)
-  const pushRelative = useGuardedRelativePush()
+  const router = useRouter()
   const openPlayer = React.useCallback(
     (playerId: number) => {
-      pushRelative('/Player', {
-        params: JSON.stringify({playerId}),
-      })
+      router.push(`/player/${playerId}` as any)
     },
-    [pushRelative],
+    [router],
   )
-  const listRef = React.useRef<FlatList<DivisionPlayerRankings>>(null)
-  const jumpingRef = React.useRef(false)
+  const listRef = React.useRef<
+    SectionList<
+      PlayerRanking,
+      {division_id: number; division_name: string; data: PlayerRanking[]}
+    >
+  >(null)
   const listContentStyle = useTabListContentContainerStyle({paddingTop: 10})
   const {seasons, seasonId, setSeasonId, pastSeasonId} =
     useLeagueSeasonSelection(season)
@@ -221,6 +247,20 @@ export default function PlayerRankings({
     () => rankings.filter(division => division.players.length > 0),
     [rankings],
   )
+
+  const sections = React.useMemo(() => {
+    const active =
+      visibleDivisions.find(d => d.division_name === selectedDivision) ??
+      visibleDivisions[0]
+    if (!active) return []
+    return [
+      {
+        division_id: active.division_id,
+        division_name: active.division_name,
+        data: active.players,
+      },
+    ]
+  }, [visibleDivisions, selectedDivision])
 
   React.useEffect(() => {
     setSelectedDivision(visibleDivisions[0]?.division_name ?? null)
@@ -280,35 +320,15 @@ export default function PlayerRankings({
     fetchRankings()
   }, [effectiveSeason, divisionId, scope])
 
-  const scrollToDivision = React.useCallback(
-    (name: string, index: number) => {
-      setSelectedDivision(name)
-      jumpingRef.current = true
-      listRef.current?.scrollToIndex({
-        index,
-        animated: true,
-        viewPosition: 0,
-      })
-      setTimeout(() => {
-        jumpingRef.current = false
-      }, 450)
-    },
-    [],
-  )
-
-  const onViewableItemsChanged = React.useRef(
-    ({viewableItems}: {viewableItems: ViewToken[]}) => {
-      if (jumpingRef.current) return
-      const first = viewableItems.find(item => item.isViewable && item.item)
-      const name = (first?.item as DivisionPlayerRankings | undefined)
-        ?.division_name
-      if (name) setSelectedDivision(name)
-    },
-  ).current
-
-  const viewabilityConfig = React.useRef({
-    itemVisiblePercentThreshold: 40,
-  }).current
+  const selectDivision = React.useCallback((name: string) => {
+    setSelectedDivision(name)
+    listRef.current?.scrollToLocation({
+      sectionIndex: 0,
+      itemIndex: 0,
+      animated: false,
+      viewPosition: 0,
+    })
+  }, [])
 
   return (
     <View className="flex-1">
@@ -330,7 +350,7 @@ export default function PlayerRankings({
             <DivisionJumpChips
               divisions={visibleDivisions}
               selectedName={selectedDivision}
-              onSelect={scrollToDivision}
+              onSelect={selectDivision}
             />
           </View>
           <RankingScoreInfoButton size={22} />
@@ -359,27 +379,22 @@ export default function PlayerRankings({
           </Text>
         </View>
       ) : (
-        <FlatList
+        <SectionList
           ref={listRef}
           contentContainerStyle={listContentStyle}
-          data={visibleDivisions}
-          renderItem={({item}) => (
-            <DivisionRankings data={item} onPressPlayer={openPlayer} />
+          sections={sections}
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={20}
+          windowSize={7}
+          maxToRenderPerBatch={15}
+          renderSectionHeader={({section}) => (
+            <DivisionHeader divisionName={section.division_name} />
           )}
-          keyExtractor={(item, index) =>
-            `division-${item.division_id || item.division_name || index}`
-          }
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={viewabilityConfig}
-          onScrollToIndexFailed={info => {
-            setTimeout(() => {
-              listRef.current?.scrollToIndex({
-                index: info.index,
-                animated: true,
-                viewPosition: 0,
-              })
-            }, 100)
-          }}
+          renderItem={({item, index}) => (
+            <PlayerRow player={item} index={index} onPress={openPlayer} />
+          )}
+          renderSectionFooter={() => <View className="mb-6" />}
+          keyExtractor={(item, index) => `player-${item.playerId}-${index}`}
         />
       )}
     </View>

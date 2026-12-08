@@ -1,8 +1,9 @@
 import PlayerStatistics from '@/components/PlayerStatistics'
 import {useLeague} from '@/hooks/useLeague'
-import {useLocalSearchParams, useNavigation} from 'expo-router'
+import {useNavigation} from 'expo-router'
 import React from 'react'
 import {ActivityIndicator, View} from 'react-native'
+
 interface PlayerInfo {
   player_id: number
   name?: string
@@ -15,36 +16,35 @@ interface PlayerInfo {
   pic?: string | null
 }
 
-export default function PlayerStats() {
-  const {params} = useLocalSearchParams()
-  const {playerId} = JSON.parse(params as string)
+export default function PlayerStatsScreen({playerId}: {playerId: number}) {
   const league = useLeague()
   const [playerInfo, setPlayerInfo] = React.useState<PlayerInfo | null>(null)
   const [isLoading, setIsLoading] = React.useState(false)
   const navigation = useNavigation()
-  async function getPlayerInfo(playerId: number) {
-    try {
-      setIsLoading(true)
-      const info = await league.GetPlayerStatsInfo(playerId)
-      setPlayerInfo(info)
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setIsLoading(false)
-    }
-  }
 
   React.useEffect(() => {
+    navigation.setOptions({
+      headerTitle: playerInfo?.name,
+    })
+  }, [playerInfo, navigation])
+
+  React.useEffect(() => {
+    async function getPlayerInfo(id: number) {
+      try {
+        setIsLoading(true)
+        const info = await league.GetPlayerStatsInfo(id)
+        setPlayerInfo(info)
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
     if (playerId) {
       getPlayerInfo(playerId)
     }
   }, [playerId])
-
-  React.useEffect(() => {
-    navigation.setOptions({
-      title: playerInfo?.name,
-    })
-  }, [playerInfo])
 
   if (isLoading) {
     return (
@@ -52,8 +52,11 @@ export default function PlayerStats() {
         <ActivityIndicator size="large" />
       </View>
     )
-  } else if (playerInfo) {
+  }
+
+  if (playerInfo) {
     return <PlayerStatistics playerInfo={playerInfo} />
   }
-}
 
+  return null
+}

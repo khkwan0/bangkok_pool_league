@@ -5,7 +5,6 @@ import {EmptySplitDetail} from '@/components/layout/EmptySplitDetail'
 import LeagueStandings from '@/components/Statistics/LeagueStandings'
 import HighlightsExplorer from '@/components/Statistics/Highlights'
 import GoldenBreaksScreen from '@/components/GoldenBreaks/GoldenBreaksScreen'
-import LeaguePlayerStatistics from '@/components/Statistics/PlayerStatistics'
 import PlayerRankings from '@/components/Statistics/PlayerRankings'
 import StatShortcuts, {
   type StatShortcutKey,
@@ -178,8 +177,6 @@ function StatsDetailPane({
       )
     case 'standings':
       return <LeagueStandings embedded />
-    case 'players':
-      return <LeaguePlayerStatistics embedded />
     case 'rankings':
       return <PlayerRankings />
     case 'highlights':

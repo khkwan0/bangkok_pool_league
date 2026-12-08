@@ -46,12 +46,6 @@ export default function StatisticsLayout() {
           }}
         />
         <Stack.Screen
-          name="PlayerStatistics/index"
-          options={{
-            title: t('player_statistics'),
-          }}
-        />
-        <Stack.Screen
           name="PlayerRankings/index"
           options={{
             title: t('player_rankings'),

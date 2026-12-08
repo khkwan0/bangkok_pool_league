@@ -30,15 +30,6 @@ const SHORTCUTS: Shortcut[] = [
     color: '#C8960C',
   },
   {
-    key: 'players',
-    href: '/statistics/PlayerStatistics',
-    labelKey: 'player_statistics',
-    shortKey: 'player_statistics_short',
-    hintKey: 'stats_home_players_hint',
-    icon: 'person',
-    color: '#2563eb',
-  },
-  {
     key: 'rankings',
     href: '/statistics/PlayerRankings',
     labelKey: 'player_rankings',
