@@ -2,19 +2,25 @@
 import {AdaptiveSplit} from '@/components/layout/AdaptiveSplit'
 import {EmptySplitDetail} from '@/components/layout/EmptySplitDetail'
 import Messages, {GroupMemberList} from '@/components/Messages'
+import {useChatColors} from '@/components/Messages/chatTheme'
 import {Thread} from '@/components/Messages/types'
+import {ThemedText as Text} from '@/components/ThemedText'
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useAccount} from '@/hooks/useAccount'
-import {useChatColors} from '@/components/Messages/chatTheme'
 import {useIsRegularLayout} from '@/hooks/useLayoutMode'
 import {setAppBadgeCount} from '@/lib/notifications'
-import {useFocusEffect} from "expo-router/react-navigation"
+import Ionicons from '@expo/vector-icons/Ionicons'
 import {useRouter} from 'expo-router'
+import {useFocusEffect} from 'expo-router/react-navigation'
 import React from 'react'
 import {useTranslation} from 'react-i18next'
-import {ActivityIndicator, Alert, Pressable, TextInput, View} from 'react-native'
-import Ionicons from '@expo/vector-icons/Ionicons'
-import {ThemedText as Text} from '@/components/ThemedText'
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  TextInput,
+  View,
+} from 'react-native'
 import MessagesThread from './[playerId]/index'
 
 function normalizeThreads(rows: Thread[]): Thread[] {
@@ -29,11 +35,12 @@ function normalizeThreads(rows: Thread[]): Thread[] {
 export default function MessagesScreen() {
   const account = useAccount()
   const {state, dispatch} = useLeagueContext()
+  const isLoggedIn = Boolean(state.user?.id)
   const [threads, setThreads] = React.useState<Thread[]>(
     normalizeThreads(state.messageThreads || []),
   )
   const [loading, setLoading] = React.useState(
-    state.messageThreads.length === 0,
+    isLoggedIn && state.messageThreads.length === 0,
   )
   const [refreshing, setRefreshing] = React.useState(false)
   const {t} = useTranslation()
@@ -52,7 +59,9 @@ export default function MessagesScreen() {
       staff_role?: 'captain' | 'assistant' | null
     }>
   } | null>(null)
-  const [tab, setTab] = React.useState<'all' | 'direct' | 'group' | 'archived'>('all')
+  const [tab, setTab] = React.useState<'all' | 'direct' | 'group' | 'archived'>(
+    'all',
+  )
   const [query, setQuery] = React.useState('')
   const [archivedThreads, setArchivedThreads] = React.useState<Thread[]>([])
   const [selectedThread, setSelectedThread] = React.useState<{
@@ -81,6 +90,7 @@ export default function MessagesScreen() {
 
   // Initial fetch on mount if no cached data
   React.useEffect(() => {
+    if (!isLoggedIn) return
     if (state.messageThreads.length === 0 && !hasFetchedRef.current) {
       const fetchInitialData = async () => {
         try {
@@ -104,6 +114,7 @@ export default function MessagesScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
+      if (!isLoggedIn) return
       // Refresh threads in background when screen comes into focus
       // but only if we already have cached data (to avoid flicker)
       if (state.messageThreads.length > 0) {
@@ -223,7 +234,8 @@ export default function MessagesScreen() {
   React.useEffect(() => {
     if (tab !== 'archived') return
     void accountRef.current.GetConversations(true).then(res => {
-      if (res?.status === 'ok' && Array.isArray(res.data)) setArchivedThreads(res.data)
+      if (res?.status === 'ok' && Array.isArray(res.data))
+        setArchivedThreads(res.data)
     })
   }, [tab])
 
@@ -234,14 +246,20 @@ export default function MessagesScreen() {
       if (tab === 'direct' && thread.kind !== 'direct') return false
       if (tab === 'group' && thread.kind !== 'group') return false
       if (!needle) return true
-      const name = (thread.title || thread.other_player_nickname || '').toLowerCase()
+      const name = (
+        thread.title ||
+        thread.other_player_nickname ||
+        ''
+      ).toLowerCase()
       return name.includes(needle)
     })
     return [...list].sort((a, b) => {
       const pin = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
       if (pin !== 0) return pin
       const left = a.last_message_at ? new Date(a.last_message_at).getTime() : 0
-      const right = b.last_message_at ? new Date(b.last_message_at).getTime() : 0
+      const right = b.last_message_at
+        ? new Date(b.last_message_at).getTime()
+        : 0
       return right - left
     })
   }, [archivedThreads, query, tab, threads])
@@ -276,7 +294,10 @@ export default function MessagesScreen() {
               if (res?.status !== 'ok') return
               const conversationId = thread.conversation_id || thread.id
               const next = threads.filter(row => {
-                if (conversationId && (row.conversation_id || row.id) === conversationId) {
+                if (
+                  conversationId &&
+                  (row.conversation_id || row.id) === conversationId
+                ) {
                   return false
                 }
                 return row.other_player_id !== playerId
@@ -293,92 +314,153 @@ export default function MessagesScreen() {
 
   const list = (
     <>
-    <View style={{backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.line}}>
-      <View style={{flexDirection: 'row', paddingHorizontal: 8, paddingTop: 8}}>
-        {(
-          [
-            ['all', 'All'],
-            ['direct', 'Chat'],
-            ['group', 'Groups'],
-            ['archived', 'Archived'],
-          ] as const
-        ).map(([id, label]) => (
-          <Pressable key={id} onPress={() => setTab(id)} style={{paddingHorizontal: 10, paddingBottom: 8}}>
-            <Text
-              className="text-sm"
-              style={{
-                color: tab === id ? colors.accent : colors.muted,
-                fontWeight: tab === id ? '700' : '500',
-                borderBottomWidth: 2,
-                borderBottomColor: tab === id ? colors.accent : 'transparent',
-                paddingBottom: 6,
-              }}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10}}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search chat list"
-          placeholderTextColor={colors.muted}
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+        }}>
+        <View
+          style={{flexDirection: 'row', paddingHorizontal: 8, paddingTop: 8}}>
+          {(
+            [
+              ['all', 'All'],
+              ['direct', 'Chat'],
+              ['group', 'Groups'],
+              ['archived', 'Archived'],
+            ] as const
+          ).map(([id, label]) => (
+            <Pressable
+              key={id}
+              onPress={() => setTab(id)}
+              style={{paddingHorizontal: 10, paddingBottom: 8}}>
+              <Text
+                className="text-sm"
+                style={{
+                  color: tab === id ? colors.accent : colors.muted,
+                  fontWeight: tab === id ? '700' : '500',
+                  borderBottomWidth: 2,
+                  borderBottomColor: tab === id ? colors.accent : 'transparent',
+                  paddingBottom: 6,
+                }}>
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <View
           style={{
-            flex: 1,
-            height: 36,
-            borderWidth: 1,
-            borderColor: colors.line,
-            borderRadius: 8,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
             paddingHorizontal: 12,
-            color: colors.ink,
-          }}
-        />
-        {refreshing ? <ActivityIndicator size="small" color={colors.muted} /> : null}
-        <Pressable
-          accessibilityLabel="Blocked"
-          onPress={() => router.push('/messages/blocked' as any)}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 16,
-            alignItems: 'center',
-            justifyContent: 'center',
+            paddingBottom: 10,
           }}>
-          <Ionicons name="ban-outline" size={22} color={colors.ink} />
-        </Pressable>
-        <Pressable
-          accessibilityLabel="New group"
-          onPress={() => router.push('/messages/new-group' as any)}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 16,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.accent,
-          }}>
-          <Ionicons name="add" size={22} color="#fff" />
-        </Pressable>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search chat list"
+            placeholderTextColor={colors.muted}
+            style={{
+              flex: 1,
+              height: 36,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 8,
+              paddingHorizontal: 12,
+              color: colors.ink,
+            }}
+          />
+          {refreshing ? (
+            <ActivityIndicator size="small" color={colors.muted} />
+          ) : null}
+          <Pressable
+            accessibilityLabel="Blocked"
+            onPress={() => router.push('/messages/blocked' as any)}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons name="ban-outline" size={22} color={colors.ink} />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="New group"
+            onPress={() => router.push('/messages/new-group' as any)}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.accent,
+            }}>
+            <Ionicons name="add" size={22} color="#fff" />
+          </Pressable>
+        </View>
       </View>
-    </View>
-    <Messages
-      threads={visibleThreads}
-      loading={loading}
-      onThreadPress={handleThreadPress}
-      onThreadDelete={handleThreadDelete}
-      onThreadMarkAllRead={handleThreadMarkAllRead}
-      onGroupMembers={thread => void openRoster(thread)}
-      onBlockPlayer={handleBlockPlayer}
-    />
-    <GroupMemberList
-      open={roster != null}
-      title={roster?.title || 'Group'}
-      members={roster?.members || []}
-      onClose={() => setRoster(null)}
-    />
+      <Messages
+        threads={visibleThreads}
+        loading={loading}
+        onThreadPress={handleThreadPress}
+        onThreadDelete={handleThreadDelete}
+        onThreadMarkAllRead={handleThreadMarkAllRead}
+        onGroupMembers={thread => void openRoster(thread)}
+        onBlockPlayer={handleBlockPlayer}
+      />
+      <GroupMemberList
+        open={roster != null}
+        title={roster?.title || 'Group'}
+        members={roster?.members || []}
+        onClose={() => setRoster(null)}
+      />
     </>
   )
+
+  if (!isLoggedIn) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 24,
+          backgroundColor: colors.page,
+        }}>
+        <Ionicons
+          name="chatbubbles-outline"
+          size={48}
+          color={colors.muted}
+          style={{marginBottom: 12}}
+        />
+        <Text
+          style={{
+            fontSize: 16,
+            color: colors.muted,
+            textAlign: 'center',
+            marginBottom: 20,
+          }}>
+          {t('please_login_to_view_messages', {
+            defaultValue: 'Please log in to view your messages.',
+          })}
+        </Text>
+        <Pressable
+          onPress={() => router.push('/Auth')}
+          style={{
+            backgroundColor: colors.accent,
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            borderRadius: 10,
+          }}>
+          <Text style={{color: '#fff', fontSize: 16, fontWeight: '600'}}>
+            {t('login')}
+          </Text>
+        </Pressable>
+      </View>
+    )
+  }
 
   return (
     <AdaptiveSplit
@@ -393,9 +475,7 @@ export default function MessagesScreen() {
           />
         ) : null
       }
-      emptyDetail={
-        <EmptySplitDetail message={t('select_a_conversation')} />
-      }
+      emptyDetail={<EmptySplitDetail message={t('select_a_conversation')} />}
     />
   )
 }
