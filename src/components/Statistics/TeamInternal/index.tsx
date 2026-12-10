@@ -428,7 +428,7 @@ export default function TeamInternal({
         setError(true)
         return
       }
-      const mapped = res.data.map((item: any) => {
+      const data: PlayerStat[] = res.data.map((item: any) => {
         const played = Number(item.played) || 0
         // Prefer rawWon: API `won` is points-weighted (doubles = 0.5), same as `points`.
         const won =
@@ -444,16 +444,8 @@ export default function TeamInternal({
           won,
           points,
           gamePoints,
-          mgp: 0,
+          mgp: typeof item.mgp === 'number' ? item.mgp : 0,
           perc: winRatePercent(played, won, null) ?? 0,
-        }
-      })
-      // Use server-computed mgp score (source of truth).
-      const data: PlayerStat[] = mapped.map((row, idx) => {
-        const serverMgp = res?.[idx]?.mgp
-        return {
-          ...row,
-          mgp: typeof serverMgp === 'number' ? serverMgp : 0,
         }
       })
       setStats(data)
