@@ -94,6 +94,7 @@ export default function UpcomingMatches(props: any) {
   const [fixtures, setFixtures] = React.useState([])
   const user = state.user
   const [refreshing, setRefreshing] = React.useState(false)
+  const [highlightsRefreshKey, setHighlightsRefreshKey] = React.useState(0)
   const [initialLoading, setInitialLoading] = React.useState(true)
   const [isMounted, setIsMounted] = React.useState(false)
   const [showMineOnly, setShowMineOnly] = React.useState(true)
@@ -260,6 +261,9 @@ export default function UpcomingMatches(props: any) {
   }, [])
 
   function RefreshMatches(mode: 'initial' | 'pull' | 'silent' = 'silent') {
+    if (mode === 'pull') {
+      setHighlightsRefreshKey(k => k + 1)
+    }
     if (typeof user?.teams !== 'undefined' && user.teams.length > 0) {
       if (showMineOnly) {
         if (showPostponed) {
@@ -497,7 +501,9 @@ export default function UpcomingMatches(props: any) {
                 </View>
               )}
               {(typeof state.showPlayerOfTheWeek === 'undefined' ||
-                state.showPlayerOfTheWeek) && <WeeklyHighlightsCard />}
+                state.showPlayerOfTheWeek) && (
+                <WeeklyHighlightsCard refreshKey={highlightsRefreshKey} />
+              )}
               {(typeof user?.teams === 'undefined' || user.teams.length < 1) &&
                 user.id && (
                   <View className="my-2 mx-2">

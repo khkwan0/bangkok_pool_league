@@ -177,7 +177,11 @@ function SpotlightRow({
   )
 }
 
-export default function WeeklyHighlightsCard() {
+export default function WeeklyHighlightsCard({
+  refreshKey = 0,
+}: {
+  refreshKey?: number
+}) {
   const router = useRouter()
   const {t} = useTranslation()
   const {getWeeklyHighlights} = useWeeklyHighlights()
@@ -212,7 +216,7 @@ export default function WeeklyHighlightsCard() {
     return () => {
       cancelled = true
     }
-  }, [getWeeklyHighlights])
+  }, [getWeeklyHighlights, refreshKey])
 
   async function setCollapsedPersisted(next: boolean) {
     setCollapsed(next)

@@ -445,7 +445,7 @@ export default function TeamInternal({
           perc: winRatePercent(played, won, null) ?? 0,
         }
       })
-      // Same pool ranking as player rankings: win% × (gamePoints / MGP) ≡ winPoints / MGP.
+      // Same pool ranking as player rankings: win% × √(gamePoints / MGP).
       const maxGamePoints = mapped.reduce(
         (max, row) => Math.max(max, row.gamePoints),
         0,
@@ -455,7 +455,7 @@ export default function TeamInternal({
           row.gamePoints > 0 ? row.points / row.gamePoints : 0
         const mgp =
           maxGamePoints > 0
-            ? winPct * (row.gamePoints / maxGamePoints) * 100
+            ? winPct * Math.sqrt(row.gamePoints / maxGamePoints) * 100
             : 0
         return {...row, mgp}
       })
