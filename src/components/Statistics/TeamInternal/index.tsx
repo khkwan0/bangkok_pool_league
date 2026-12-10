@@ -542,7 +542,7 @@ export default function TeamInternal({
     if (teamId) {
       getTeamInternalStats()
     }
-  }, [scope, teamId, statsTeamId, allSeasons])
+  }, [scope, teamId, statsTeamId, allSeasons, refreshTick])
 
   React.useEffect(() => {
     navigation.setOptions({
