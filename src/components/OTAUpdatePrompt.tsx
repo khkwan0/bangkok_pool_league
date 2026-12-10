@@ -169,15 +169,7 @@ export default function OTAUpdatePrompt({enabled = true}: {enabled?: boolean}) {
           t('ota_update_ready_message'),
           [
             {
-              text: t('ota_later'),
-              style: 'cancel',
-              onPress: () => {
-                if (updateId) dismissedUpdateIdRef.current = updateId
-                busyRef.current = false
-              },
-            },
-            {
-              text: t('ota_restart'),
+              text: t('ok'),
               onPress: () => {
                 reloadWithSettledUI().catch(() => {
                   busyRef.current = false
