@@ -448,45 +448,13 @@ export default function TeamInternal({
           perc: winRatePercent(played, won, null) ?? 0,
         }
       })
-      // Fetch active season ranking formula & C from backend (fallback: Bayesian C=20).
-      let formula: 'bayesian' | 'mgp_sqrt' | 'mgp_linear' = 'bayesian'
-      let bayesianC = 20
-      try {
-        const settingsRes = await network.Get('/stats/ranking-settings')
-        const s = settingsRes?.settings?.season
-        if (s?.formula) formula = s.formula
-        if (typeof s?.c === 'number') bayesianC = s.c
-      } catch {
-        // Use defaults if offline or endpoint unavailable
-      }
-      const maxGamePoints = mapped.reduce(
-        (max, row) => Math.max(max, row.gamePoints),
-        0,
-      )
-      const data: PlayerStat[] = mapped.map(row => {
-        let mgp = 0
-        if (row.gamePoints > 0) {
-          if (formula === 'mgp_sqrt') {
-            mgp =
-              maxGamePoints > 0
-                ? (row.points / row.gamePoints) *
-                  Math.sqrt(row.gamePoints / maxGamePoints) *
-                  100
-                : 0
-          } else if (formula === 'mgp_linear') {
-            mgp =
-              maxGamePoints > 0
-                ? (row.points / row.gamePoints) *
-                  (row.gamePoints / maxGamePoints) *
-                  100
-                : 0
-          } else {
-            mgp =
-              ((bayesianC * 0.5 + row.points) / (bayesianC + row.gamePoints)) *
-              100
-          }
+      // Use server-computed mgp score (source of truth).
+      const data: PlayerStat[] = mapped.map((row, idx) => {
+        const serverMgp = res?.[idx]?.mgp
+        return {
+          ...row,
+          mgp: typeof serverMgp === 'number' ? serverMgp : 0,
         }
-        return {...row, mgp}
       })
       setStats(data)
     } catch (e) {
