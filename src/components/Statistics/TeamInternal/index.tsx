@@ -227,7 +227,7 @@ function SortChips({
               </Pressable>
               {opt.id === 'mgp' ? (
                 <View style={{marginRight: 8}}>
-                  <RankingScoreInfoButton size={18} />
+                  <RankingScoreInfoButton size={18} scope="internal" />
                 </View>
               ) : null}
             </React.Fragment>

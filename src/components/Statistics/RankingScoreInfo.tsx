@@ -15,9 +15,11 @@ import {
 export function RankingScoreInfoButton({
   size = 18,
   color,
+  scope = 'season',
 }: {
   size?: number
   color?: string
+  scope?: 'season' | 'internal' | 'weekly'
 }) {
   const {t} = useTranslation()
   const network = useNetwork()
@@ -37,8 +39,9 @@ export function RankingScoreInfoButton({
       .Get('/stats/ranking-settings')
       .then((res: any) => {
         if (!active || !res?.settings) return
-        if (res.settings.season?.formula) {
-          setFormula(res.settings.season.formula)
+        const s = res.settings[scope] ?? res.settings.season
+        if (s?.formula) {
+          setFormula(s.formula)
         }
         if (typeof res.settings.season?.c === 'number') {
           setSeasonC(res.settings.season.c)
@@ -51,7 +54,7 @@ export function RankingScoreInfoButton({
     return () => {
       active = false
     }
-  }, [open, network])
+  }, [open, network, scope])
   const iconColor = color ?? colors.muted
   const cardBg = scheme === 'dark' ? 'rgba(30,41,59,0.98)' : '#fff'
   const border =
