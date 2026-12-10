@@ -433,6 +433,13 @@ function RootLayout() {
                         headerBackTitle: t('back'),
                       }}
                     />
+                    <Stack.Screen
+                      name="share"
+                      options={{
+                        title: t('shared_media'),
+                        headerBackTitle: t('back'),
+                      }}
+                    />
                   </Stack>
                 </MatchProvider>
               </LayoutModeProvider>

@@ -153,6 +153,21 @@
       "expo-web-browser",
       "expo-font",
       "expo-image",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "appGroupId": "group.com.bangkok-pool-league",
+            "activationRule": "SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.image\" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.movie\").@count <= 10 AND SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.image\" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.movie\").@count >= 1).@count >= 1"
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["image/*", "video/*"],
+            "multipleShareMimeTypes": ["image/*", "video/*"]
+          }
+        }
+      ],
       "expo-video",
       "expo-status-bar",
       "./plugins/withIosMarketingVersion",

@@ -6,7 +6,24 @@
  * Returning `null` only keeps the current route — on a cold start the current
  * route *is* the unmatched LINE URL, so still lands on +not-found. Always
  * rewrite to `/` so Auth/tabs can mount instead.
+ *
+ * Shares from Photos, Camera, and other apps arrive as `…://expo-sharing`
+ * and are sent to `/share`.
  */
+function isIncomingShare(path: string): boolean {
+  try {
+    const url = new URL(path)
+    if (url.hostname === 'expo-sharing') return true
+    const pathname = url.pathname.replace(/\/+$/, '')
+    if (pathname === '/expo-sharing' || pathname.endsWith('/expo-sharing')) {
+      return true
+    }
+  } catch {
+    // Some handoffs arrive as a path rather than a full URL.
+  }
+  return /(^|[/:])expo-sharing([/?#]|$)/i.test(path)
+}
+
 function isLineOrAuthHandoff(path: string): boolean {
   if (/line3rdp\./i.test(path) || /^lineauth2:/i.test(path)) return true
   // Scheme sometimes stripped; LINE still lands on /authorize?code=…
@@ -27,6 +44,9 @@ export function redirectSystemPath({
     const value = String(path ?? '')
     if (isLineOrAuthHandoff(value)) {
       return '/'
+    }
+    if (isIncomingShare(value)) {
+      return '/share'
     }
     return path
   } catch {
