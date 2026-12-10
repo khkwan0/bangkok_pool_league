@@ -1,39 +1,39 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import PlayerStatistics from '@/components/PlayerStatistics'
-import {AdaptiveSplit} from '@/components/layout/AdaptiveSplit'
-import {EmptySplitDetail} from '@/components/layout/EmptySplitDetail'
-import LeagueStandings from '@/components/Statistics/LeagueStandings'
-import HighlightsExplorer from '@/components/Statistics/Highlights'
 import GoldenBreaksScreen from '@/components/GoldenBreaks/GoldenBreaksScreen'
+import PlayerStatistics from '@/components/PlayerStatistics'
+import {useStatColors} from '@/components/PlayerStatistics/statUi'
+import HighlightsExplorer from '@/components/Statistics/Highlights'
+import LeagueStandings from '@/components/Statistics/LeagueStandings'
 import PlayerRankings from '@/components/Statistics/PlayerRankings'
 import StatShortcuts, {
   type StatShortcutKey,
 } from '@/components/Statistics/StatShortcuts'
-import {useStatColors} from '@/components/PlayerStatistics/statUi'
-import {useStatsScope} from '@/context/StatsScopeContext'
 import {ThemedText as Text} from '@/components/ThemedText'
 import {ThemedView as View} from '@/components/ThemedView'
+import {AdaptiveSplit} from '@/components/layout/AdaptiveSplit'
+import {EmptySplitDetail} from '@/components/layout/EmptySplitDetail'
 import {MiniLeagueStats} from '@/components/mini-leagues/MiniLeagueStats'
 import {
   MiniSeasonChips,
   useMiniSeasonSelection,
 } from '@/components/mini-leagues/MiniSeasonChips'
 import {useLeagueContext} from '@/context/LeagueContext'
+import {useStatsScope} from '@/context/StatsScopeContext'
 import {useIsRegularLayout} from '@/hooks/useLayoutMode'
 import {useLeague} from '@/hooks/useLeague'
 import {useTabListContentContainerStyle} from '@/hooks/useTabListContentContainerStyle'
 import {isMiniCompetition} from '@/types/competition'
 import type {PlayerInfo} from '@/types/player'
 import {Ionicons} from '@expo/vector-icons'
-import {useTheme} from 'expo-router/react-navigation'
 import {useRouter, type Href} from 'expo-router'
+import {useTheme} from 'expo-router/react-navigation'
 import React from 'react'
 import {useTranslation} from 'react-i18next'
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   View as RNView,
+  ScrollView,
 } from 'react-native'
 
 type StatsPaneKey = 'me' | StatShortcutKey
@@ -338,7 +338,9 @@ export default function StatisticsHome() {
     <AdaptiveSplit
       listWidth={300}
       list={
-        <ScrollView style={{flex: 1}} contentContainerStyle={{paddingBottom: 28}}>
+        <ScrollView
+          style={{flex: 1}}
+          contentContainerStyle={{paddingBottom: 28}}>
           <MeNavRow
             selected={selectedPane === 'me'}
             onPress={() => setSelectedPane('me')}
@@ -347,6 +349,7 @@ export default function StatisticsHome() {
             variant="list"
             onSelectShortcut={handleShortcut}
             selectedKey={shortcutSelected}
+            A
           />
         </ScrollView>
       }
