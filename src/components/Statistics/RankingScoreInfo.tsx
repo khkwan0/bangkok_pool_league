@@ -1,4 +1,5 @@
 import {useStatColors} from '@/components/PlayerStatistics/statUi'
+import {useNetwork} from '@/hooks/useNetwork'
 import {Ionicons} from '@expo/vector-icons'
 import React from 'react'
 import {useTranslation} from 'react-i18next'
@@ -19,19 +20,46 @@ export function RankingScoreInfoButton({
   color?: string
 }) {
   const {t} = useTranslation()
+  const network = useNetwork()
   const colors = useStatColors()
   const scheme = useColorScheme()
   const [open, setOpen] = React.useState(false)
+  const [seasonC, setSeasonC] = React.useState<number | null>(null)
+  const [weeklyC, setWeeklyC] = React.useState<number | null>(null)
+
+  React.useEffect(() => {
+    if (!open) return
+    let active = true
+    network
+      .Get('/stats/ranking-settings')
+      .then((res: any) => {
+        if (!active || !res?.settings) return
+        if (typeof res.settings.season?.c === 'number') {
+          setSeasonC(res.settings.season.c)
+        }
+        if (typeof res.settings.weekly?.c === 'number') {
+          setWeeklyC(res.settings.weekly.c)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [open, network])
   const iconColor = color ?? colors.muted
   const cardBg = scheme === 'dark' ? 'rgba(30,41,59,0.98)' : '#fff'
   const border =
     scheme === 'dark' ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.08)'
 
+  let formulaText = t('ranking_score_info_formula')
+  if (seasonC !== null) formulaText = formulaText.replace(/\b20\b/, String(seasonC))
+  if (weeklyC !== null) formulaText = formulaText.replace(/\b10\b/, String(weeklyC))
+
   const paragraphs = [
     t('ranking_score_info_points'),
     t('ranking_score_info_mgp'),
     t('ranking_score_info_wins'),
-    t('ranking_score_info_formula'),
+    formulaText,
     t('ranking_score_info_penalty'),
     t('ranking_score_info_example'),
   ]
