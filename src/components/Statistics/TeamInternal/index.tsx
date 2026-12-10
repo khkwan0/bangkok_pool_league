@@ -445,18 +445,44 @@ export default function TeamInternal({
           perc: winRatePercent(played, won, null) ?? 0,
         }
       })
-      // Same pool ranking as player rankings: win% × √(gamePoints / MGP).
+      // Fetch active season ranking formula & C from backend (fallback: Bayesian C=20).
+      let formula: 'bayesian' | 'mgp_sqrt' | 'mgp_linear' = 'bayesian'
+      let bayesianC = 20
+      try {
+        const settingsRes = await network.Get('/stats/ranking-settings')
+        const s = settingsRes?.settings?.season
+        if (s?.formula) formula = s.formula
+        if (typeof s?.c === 'number') bayesianC = s.c
+      } catch {
+        // Use defaults if offline or endpoint unavailable
+      }
       const maxGamePoints = mapped.reduce(
         (max, row) => Math.max(max, row.gamePoints),
         0,
       )
       const data: PlayerStat[] = mapped.map(row => {
-        const winPct =
-          row.gamePoints > 0 ? row.points / row.gamePoints : 0
-        const mgp =
-          maxGamePoints > 0
-            ? winPct * Math.sqrt(row.gamePoints / maxGamePoints) * 100
-            : 0
+        let mgp = 0
+        if (row.gamePoints > 0) {
+          if (formula === 'mgp_sqrt') {
+            mgp =
+              maxGamePoints > 0
+                ? (row.points / row.gamePoints) *
+                  Math.sqrt(row.gamePoints / maxGamePoints) *
+                  100
+                : 0
+          } else if (formula === 'mgp_linear') {
+            mgp =
+              maxGamePoints > 0
+                ? (row.points / row.gamePoints) *
+                  (row.gamePoints / maxGamePoints) *
+                  100
+                : 0
+          } else {
+            mgp =
+              ((bayesianC * 0.5 + row.points) / (bayesianC + row.gamePoints)) *
+              100
+          }
+        }
         return {...row, mgp}
       })
       setStats(data)
