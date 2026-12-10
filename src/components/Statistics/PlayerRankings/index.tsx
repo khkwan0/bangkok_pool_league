@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   SectionList,
   TouchableHighlight,
@@ -232,6 +233,8 @@ export default function PlayerRankings({
     },
     [router],
   )
+  const [refreshing, setRefreshing] = React.useState(false)
+  const [refreshTick, setRefreshTick] = React.useState(0)
   const listRef = React.useRef<
     SectionList<
       PlayerRanking,
@@ -314,11 +317,12 @@ export default function PlayerRankings({
         setRankings([])
       } finally {
         setIsLoading(false)
+        setRefreshing(false)
       }
     }
 
     fetchRankings()
-  }, [effectiveSeason, divisionId, scope])
+  }, [effectiveSeason, divisionId, scope, refreshTick])
 
   const selectDivision = React.useCallback((name: string) => {
     setSelectedDivision(name)
@@ -381,6 +385,15 @@ export default function PlayerRankings({
       ) : (
         <SectionList
           ref={listRef}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true)
+                setRefreshTick(n => n + 1)
+              }}
+            />
+          }
           contentContainerStyle={listContentStyle}
           sections={sections}
           stickySectionHeadersEnabled={false}

@@ -28,6 +28,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   useColorScheme,
@@ -396,6 +397,8 @@ export default function TeamInternal({
   const navigation = useNavigation()
   const [stats, setStats] = React.useState<PlayerStat[]>([])
   const [sortOption, setSortOption] = React.useState<SortKey>('mgp')
+  const [refreshing, setRefreshing] = React.useState(false)
+  const [refreshTick, setRefreshTick] = React.useState(0)
   const [ready, setReady] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState(false)
@@ -492,6 +495,7 @@ export default function TeamInternal({
       setError(true)
     } finally {
       setLoading(false)
+      setRefreshing(false)
       setReady(true)
     }
   }
@@ -565,6 +569,15 @@ export default function TeamInternal({
       style={{flex: 1, backgroundColor: pageBg}}
       contentContainerStyle={listContentStyle}
       contentInsetAdjustmentBehavior="automatic"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true)
+            setRefreshTick(n => n + 1)
+          }}
+        />
+      }
       data={sortedStats}
       keyExtractor={item => String(item.player_id)}
       renderItem={({item, index}) => (
