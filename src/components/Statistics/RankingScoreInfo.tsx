@@ -26,6 +26,9 @@ export function RankingScoreInfoButton({
   const [open, setOpen] = React.useState(false)
   const [seasonC, setSeasonC] = React.useState<number | null>(null)
   const [weeklyC, setWeeklyC] = React.useState<number | null>(null)
+  const [formula, setFormula] = React.useState<
+    'bayesian' | 'mgp_sqrt' | 'mgp_linear'
+  >('bayesian')
 
   React.useEffect(() => {
     if (!open) return
@@ -34,6 +37,9 @@ export function RankingScoreInfoButton({
       .Get('/stats/ranking-settings')
       .then((res: any) => {
         if (!active || !res?.settings) return
+        if (res.settings.season?.formula) {
+          setFormula(res.settings.season.formula)
+        }
         if (typeof res.settings.season?.c === 'number') {
           setSeasonC(res.settings.season.c)
         }
@@ -55,14 +61,29 @@ export function RankingScoreInfoButton({
   if (seasonC !== null) formulaText = formulaText.replace(/\b20\b/, String(seasonC))
   if (weeklyC !== null) formulaText = formulaText.replace(/\b10\b/, String(weeklyC))
 
-  const paragraphs = [
-    t('ranking_score_info_points'),
-    t('ranking_score_info_mgp'),
-    t('ranking_score_info_wins'),
-    formulaText,
-    t('ranking_score_info_penalty'),
-    t('ranking_score_info_example'),
-  ]
+  const paragraphs =
+    formula === 'mgp_sqrt'
+      ? [
+          t('ranking_score_info_points'),
+          t('ranking_score_info_wins'),
+          'Score = win percentage × √(your game points ÷ MGP). Players who have played the most games keep their full win percentage.',
+          'The square-root scaling gently penalizes players with fewer games so a 100% win rate from 1 game doesn’t top the list.',
+        ]
+      : formula === 'mgp_linear'
+        ? [
+            t('ranking_score_info_points'),
+            t('ranking_score_info_wins'),
+            'Score = win percentage × (your game points ÷ MGP). Players who have played the most games keep their full win percentage.',
+            'Linear MGP scales down low-volume players proportionally to their games played.',
+          ]
+        : [
+            t('ranking_score_info_points'),
+            t('ranking_score_info_mgp'),
+            t('ranking_score_info_wins'),
+            formulaText,
+            t('ranking_score_info_penalty'),
+            t('ranking_score_info_example'),
+          ]
 
   return (
     <>
