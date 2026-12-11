@@ -17,18 +17,23 @@ import MCI from '@expo/vector-icons/MaterialCommunityIcons'
 import {Image} from 'expo-image'
 import {router} from 'expo-router'
 import {useEvent} from 'expo'
-import {useVideoPlayer, VideoView} from 'expo-video'
+import {createVideoPlayer, useVideoPlayer, VideoView, type VideoThumbnail} from 'expo-video'
 import {memo, useEffect, useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {
   Alert,
   Animated,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native'
+import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 type MediaAuth = {
   base: string
@@ -38,7 +43,6 @@ type MediaAuth = {
 type Props = {
   post: GalleryPost
   width: number
-  inView: boolean
   media: MediaAuth
   userId: number | null
   onPatch: (batchId: string, patch: (post: GalleryPost) => GalleryPost) => void
@@ -118,10 +122,113 @@ function Avatar({
   )
 }
 
-function PlayGlyph() {
+const MEDIA_INSET = 12
+const GRID_GAP = 3
+const GRID_CAP = 6
+
+const firstFrames = new Map<number, Promise<VideoThumbnail | null>>()
+
+function firstVideoFrame(
+  id: number,
+  uri: string,
+  headers: Record<string, string>,
+): Promise<VideoThumbnail | null> {
+  const existing = firstFrames.get(id)
+  if (existing) return existing
+  const pending = new Promise<VideoThumbnail | null>(resolve => {
+    const player = createVideoPlayer({uri, headers})
+    player.muted = true
+    let settled = false
+    let started = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let subscription: {remove: () => void} | null = null
+    const finish = (frame: VideoThumbnail | null) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      subscription?.remove()
+      try {
+        player.release()
+      } catch {
+        // The player can already be gone if the screen unmounted mid-load.
+      }
+      resolve(frame)
+    }
+    const take = () => {
+      if (started || settled) return
+      started = true
+      void player
+        .generateThumbnailsAsync(0, {maxWidth: 720, maxHeight: 720})
+        .then(frames => finish(frames[0] ?? null))
+        .catch(() => finish(null))
+    }
+    subscription = player.addListener('statusChange', ({status}) => {
+      if (status === 'error') finish(null)
+      else if (status === 'readyToPlay') take()
+    })
+    if (!settled) {
+      timer = setTimeout(() => finish(null), 20000)
+      if (player.status === 'error') finish(null)
+      else if (player.status === 'readyToPlay') take()
+    }
+  })
+  firstFrames.set(id, pending)
+  void pending.then(frame => {
+    if (!frame) firstFrames.delete(id)
+  })
+  return pending
+}
+
+function VideoFirstFrame({
+  id,
+  uri,
+  headers,
+  width,
+  height,
+  contentFit,
+}: {
+  id: number
+  uri: string
+  headers: Record<string, string>
+  width: number
+  height: number
+  contentFit: 'cover' | 'contain'
+}) {
+  const [frame, setFrame] = useState<VideoThumbnail | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void firstVideoFrame(id, uri, headers).then(next => {
+      if (!cancelled) setFrame(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [id, uri, headers])
+
+  if (!frame) return null
   return (
-    <View style={styles.playButton}>
-      <MCI name="play" size={28} color="#FFFFFF" style={{marginLeft: 3}} />
+    <Image
+      source={frame}
+      style={{position: 'absolute', width, height}}
+      contentFit={contentFit}
+      transition={0}
+    />
+  )
+}
+
+function gridShape(total: number): {shown: number; hidden: number; columns: number} {
+  const shown = Math.min(total, GRID_CAP)
+  const hidden = Math.max(0, total - shown)
+  const columns = shown === 2 || shown === 4 ? 2 : 3
+  return {shown, hidden, columns}
+}
+
+function PlayGlyph({compact}: {compact?: boolean}) {
+  const size = compact ? 40 : 56
+  return (
+    <View style={[styles.playButton, {width: size, height: size, borderRadius: size / 2}]}>
+      <MCI name="play" size={compact ? 20 : 28} color="#FFFFFF" style={{marginLeft: 3}} />
     </View>
   )
 }
@@ -199,6 +306,8 @@ function MediaSlide({
   active,
   media,
   label,
+  fit = 'cover',
+  onPress,
   onDoubleTap,
 }: {
   item: GalleryMedia
@@ -207,25 +316,37 @@ function MediaSlide({
   active: boolean
   media: MediaAuth
   label: string
+  fit?: 'cover' | 'contain'
+  onPress?: () => void
   onDoubleTap: () => void
 }) {
   const {t} = useTranslation()
   const [failed, setFailed] = useState(false)
   const lastTap = useRef(0)
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
   const duration = item.kind === 'video' ? formatMediaDuration(item.durationMs) : null
   const source =
     media.base.length > 0
       ? {uri: `${media.base}/shared-media/${item.id}`, headers: media.headers}
       : null
 
+  useEffect(() => {
+    return () => {
+      if (pending.current) clearTimeout(pending.current)
+    }
+  }, [])
+
   function onImagePress() {
     const now = Date.now()
     if (now - lastTap.current < 280) {
+      if (pending.current) clearTimeout(pending.current)
       lastTap.current = 0
       onDoubleTap()
       return
     }
     lastTap.current = now
+    if (!onPress) return
+    pending.current = setTimeout(() => onPress(), 280)
   }
 
   if (!source) {
@@ -248,15 +369,29 @@ function MediaSlide({
           onDoubleTap={onDoubleTap}
         />
       ) : item.kind === 'video' ? (
-        <View style={styles.playOverlay}>
-          <PlayGlyph />
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={onImagePress}
+          style={StyleSheet.absoluteFill}>
+          <VideoFirstFrame
+            id={item.id}
+            uri={source.uri}
+            headers={media.headers}
+            width={width}
+            height={height}
+            contentFit={fit}
+          />
+          <View pointerEvents="none" style={styles.playOverlay}>
+            <PlayGlyph />
+          </View>
+        </Pressable>
       ) : (
         <Pressable accessibilityRole="image" accessibilityLabel={label} onPress={onImagePress}>
           <Image
             source={source}
             style={{width, height}}
-            contentFit="cover"
+            contentFit={fit}
             transition={0}
             recyclingKey={String(item.id)}
             onError={() => setFailed(true)}
@@ -268,115 +403,254 @@ function MediaSlide({
   )
 }
 
-function MediaCarousel({
+function showHeartBurst(burst: Animated.Value) {
+  burst.setValue(0.2)
+  Animated.sequence([
+    Animated.spring(burst, {toValue: 1, useNativeDriver: true, friction: 4}),
+    Animated.timing(burst, {toValue: 0, duration: 180, useNativeDriver: true}),
+  ]).start()
+}
+
+function HeartBurst({burst, style}: {burst: Animated.Value; style?: StyleProp<ViewStyle>}) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.burst, style, {opacity: burst, transform: [{scale: burst}]}]}>
+      <View>
+        <MCI name="heart" size={96} color="rgba(0,0,0,0.35)" style={styles.burstShadow} />
+        <MCI name="heart" size={88} color="#FFFFFF" />
+      </View>
+    </Animated.View>
+  )
+}
+
+function PreviewCell({
+  item,
+  size,
+  media,
+  label,
+  overlay,
+  onPress,
+}: {
+  item: GalleryMedia
+  size: number
+  media: MediaAuth
+  label: string
+  overlay: string | null
+  onPress: () => void
+}) {
+  const {t} = useTranslation()
+  const [failed, setFailed] = useState(false)
+  const duration = item.kind === 'video' ? formatMediaDuration(item.durationMs) : null
+  const source =
+    media.base.length > 0
+      ? {uri: `${media.base}/shared-media/${item.id}`, headers: media.headers}
+      : null
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{width: size, height: size, backgroundColor: '#111'}}>
+      {!source || failed ? (
+        <View style={styles.unavailable}>
+          <Text style={styles.unavailableText}>{t('community_unavailable')}</Text>
+        </View>
+      ) : item.kind === 'video' ? (
+        <>
+          <VideoFirstFrame
+            id={item.id}
+            uri={source.uri}
+            headers={media.headers}
+            width={size}
+            height={size}
+            contentFit="cover"
+          />
+          <View pointerEvents="none" style={styles.playOverlay}>
+            <PlayGlyph compact />
+          </View>
+        </>
+      ) : (
+        <Image
+          source={source}
+          style={{width: size, height: size}}
+          contentFit="cover"
+          transition={0}
+          recyclingKey={String(item.id)}
+          onError={() => setFailed(true)}
+        />
+      )}
+      {duration && !overlay ? <Text style={styles.duration}>{duration}</Text> : null}
+      {overlay ? (
+        <View style={styles.moreOverlay}>
+          <Text style={styles.moreOverlayText}>{overlay}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  )
+}
+
+function PostMedia({
   post,
   width,
-  inView,
   media,
   onDoubleTap,
+  onOpen,
 }: {
   post: GalleryPost
   width: number
-  inView: boolean
   media: MediaAuth
   onDoubleTap: () => boolean
+  onOpen: (index: number) => void
 }) {
   const {t} = useTranslation()
-  const palette = useFeedPalette()
-  const [index, setIndex] = useState(0)
   const burst = useRef(new Animated.Value(0)).current
   const first = post.items[0]
   if (!first) return null
-  const height = Math.round(width / frameRatio(first.width, first.height))
-  const many = post.items.length > 1
-
-  function showBurst() {
-    burst.setValue(0.2)
-    Animated.sequence([
-      Animated.spring(burst, {toValue: 1, useNativeDriver: true, friction: 4}),
-      Animated.timing(burst, {toValue: 0, duration: 180, useNativeDriver: true}),
-    ]).start()
-  }
+  const frameWidth = Math.max(width - MEDIA_INSET * 2, 120)
 
   function liked() {
-    if (onDoubleTap()) showBurst()
+    if (onDoubleTap()) showHeartBurst(burst)
+  }
+
+  if (post.items.length === 1) {
+    const height = Math.round(frameWidth / frameRatio(first.width, first.height))
+    return (
+      <View style={{marginHorizontal: MEDIA_INSET}}>
+        <MediaSlide
+          item={first}
+          width={frameWidth}
+          height={height}
+          active={false}
+          media={media}
+          fit="cover"
+          label={
+            first.kind === 'video'
+              ? t('community_play')
+              : t('community_photo', {index: 1, total: 1})
+          }
+          onPress={() => onOpen(0)}
+          onDoubleTap={liked}
+        />
+        <HeartBurst burst={burst} style={{bottom: 0}} />
+      </View>
+    )
+  }
+
+  const {shown, hidden, columns} = gridShape(post.items.length)
+  const tile = Math.floor((frameWidth - GRID_GAP * (columns - 1)) / columns)
+  const preview = post.items.slice(0, shown)
+
+  return (
+    <View style={[styles.grid, {marginHorizontal: MEDIA_INSET, width: frameWidth}]}>
+      {preview.map((item, index) => (
+        <PreviewCell
+          key={item.id}
+          item={item}
+          size={tile}
+          media={media}
+          overlay={hidden > 0 && index === preview.length - 1 ? `+${hidden}` : null}
+          label={
+            item.kind === 'video'
+              ? t('community_play')
+              : t('community_photo', {index: index + 1, total: post.items.length})
+          }
+          onPress={() => onOpen(index)}
+        />
+      ))}
+    </View>
+  )
+}
+
+function PostGallery({
+  items,
+  startIndex,
+  media,
+  onClose,
+  onDoubleTap,
+}: {
+  items: GalleryMedia[]
+  startIndex: number
+  media: MediaAuth
+  onClose: () => void
+  onDoubleTap: () => boolean
+}) {
+  const {t} = useTranslation()
+  const {width, height} = useWindowDimensions()
+  const insets = useSafeAreaInsets()
+  const burst = useRef(new Animated.Value(0)).current
+  const listRef = useRef<FlatList<GalleryMedia>>(null)
+  const [page, setPage] = useState(startIndex)
+  const frameHeight = Math.max(height - insets.top - insets.bottom - 72, 240)
+
+  function liked() {
+    if (onDoubleTap()) showHeartBurst(burst)
   }
 
   return (
-    <View>
-      <FlatList
-        data={post.items}
-        horizontal
-        pagingEnabled
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsHorizontalScrollIndicator={false}
-        initialNumToRender={1}
-        maxToRenderPerBatch={2}
-        windowSize={3}
-        extraData={`${index}:${inView}`}
-        keyExtractor={item => String(item.id)}
-        getItemLayout={(_, itemIndex) => ({
-          length: width,
-          offset: width * itemIndex,
-          index: itemIndex,
-        })}
-        onMomentumScrollEnd={event => {
-          const next = Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1))
-          setIndex(Math.max(0, Math.min(post.items.length - 1, next)))
-        }}
-        renderItem={({item, index: itemIndex}) => (
-          <MediaSlide
-            item={item}
-            width={width}
-            height={height}
-            active={inView && itemIndex === index}
-            media={media}
-            label={
-              item.kind === 'video'
-                ? t('community_play')
-                : t('community_photo', {index: itemIndex + 1, total: post.items.length})
-            }
-            onDoubleTap={liked}
-          />
-        )}
-      />
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.burst, {opacity: burst, transform: [{scale: burst}]}]}>
-        <View>
-          <MCI name="heart" size={96} color="rgba(0,0,0,0.35)" style={styles.burstShadow} />
-          <MCI name="heart" size={88} color="#FFFFFF" />
-        </View>
-      </Animated.View>
-      {many && post.items.length <= 8 ? (
-        <View style={styles.dots}>
-          {post.items.map((item, itemIndex) => (
-            <View
-              key={item.id}
-              style={[
-                styles.dot,
-                {backgroundColor: itemIndex === index ? palette.dotOn : palette.dot},
-              ]}
-            />
-          ))}
-        </View>
-      ) : null}
-      {many && post.items.length > 8 ? (
-        <View style={styles.counter}>
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <View style={styles.gallery}>
+        <View style={[styles.galleryBar, {paddingTop: insets.top + 8}]}>
           <Text style={styles.counterText}>
-            {index + 1}/{post.items.length}
+            {page + 1}/{items.length}
           </Text>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
+            <Text style={styles.galleryClose}>{t('close')}</Text>
+          </Pressable>
         </View>
-      ) : null}
-    </View>
+        <FlatList
+          ref={listRef}
+          style={{flex: 1}}
+          data={items}
+          extraData={page}
+          horizontal
+          pagingEnabled
+          initialScrollIndex={Math.min(startIndex, items.length - 1)}
+          onScrollToIndexFailed={info => {
+            listRef.current?.scrollToOffset({
+              offset: width * info.index,
+              animated: false,
+            })
+          }}
+          getItemLayout={(_, itemIndex) => ({
+            length: width,
+            offset: width * itemIndex,
+            index: itemIndex,
+          })}
+          keyExtractor={item => String(item.id)}
+          onMomentumScrollEnd={event => {
+            const next = Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1))
+            setPage(Math.max(0, Math.min(items.length - 1, next)))
+          }}
+          renderItem={({item, index}) => (
+            <View style={{width, height: frameHeight, justifyContent: 'center'}}>
+              <MediaSlide
+                item={item}
+                width={width}
+                height={frameHeight}
+                active={index === page}
+                media={media}
+                fit="contain"
+                label={
+                  item.kind === 'video'
+                    ? t('community_play')
+                    : t('community_photo', {index: index + 1, total: items.length})
+                }
+                onDoubleTap={liked}
+              />
+            </View>
+          )}
+        />
+        <HeartBurst burst={burst} style={{bottom: insets.bottom}} />
+      </View>
+    </Modal>
   )
 }
 
 function CommunityPostInner({
   post,
   width,
-  inView,
   media,
   userId,
   onPatch,
@@ -389,6 +663,7 @@ function CommunityPostInner({
   const busy = useRef(false)
   const [picker, setPicker] = useState(false)
   const [captionOpen, setCaptionOpen] = useState(false)
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null)
   const name = post.nickname || t('community_player')
   const heart = post.reactions.find(reaction => reaction.emoji === GALLERY_HEART)
   const liked = Boolean(heart?.mine)
@@ -479,11 +754,20 @@ function CommunityPostInner({
       </View>
 
       {post.items.length > 0 ? (
-        <MediaCarousel
+        <PostMedia
           post={post}
           width={width}
-          inView={inView}
           media={media}
+          onDoubleTap={likeOnly}
+          onOpen={setGalleryIndex}
+        />
+      ) : null}
+      {galleryIndex != null && post.items.length > 0 ? (
+        <PostGallery
+          items={post.items}
+          startIndex={Math.min(galleryIndex, post.items.length - 1)}
+          media={media}
+          onClose={() => setGalleryIndex(null)}
           onDoubleTap={likeOnly}
         />
       ) : null}
@@ -615,24 +899,28 @@ const styles = StyleSheet.create({
   caption: {fontSize: 14, lineHeight: 19, marginTop: 2},
   more: {fontSize: 14, marginTop: 2},
   time: {fontSize: 11, marginTop: 6},
-  dots: {
+  grid: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: GRID_GAP,
+  },
+  moreOverlay: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
-    gap: 5,
-    paddingTop: 8,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  dot: {width: 6, height: 6, borderRadius: 3},
-  counter: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  moreOverlayText: {color: '#FFFFFF', fontSize: 22, fontWeight: '600'},
+  gallery: {flex: 1, backgroundColor: '#000'},
+  galleryBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
-  counterText: {color: '#FFFFFF', fontSize: 12, fontWeight: '600'},
+  galleryClose: {color: '#FFFFFF', fontSize: 17},
+  counterText: {color: '#FFFFFF', fontSize: 15, fontWeight: '600'},
   burst: {
     position: 'absolute',
     top: 0,
@@ -649,9 +937,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   playButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.45)',

@@ -1,4 +1,8 @@
 import {Stack} from 'expo-router'
+
+export const unstable_settings = {
+  initialRouteName: 'index',
+}
 import {CompetitionSwitcher} from '@/components/navigation/CompetitionSwitcher'
 import {SettingsButton} from '@/components/navigation/SettingsButton'
 import {

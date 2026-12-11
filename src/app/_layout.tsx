@@ -443,6 +443,7 @@ function RootLayout() {
                     <Stack.Screen
                       name="community"
                       options={{
+                        headerShown: false,
                         title: t('community'),
                         headerBackTitle: t('back'),
                       }}

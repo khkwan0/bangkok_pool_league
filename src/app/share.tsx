@@ -18,7 +18,7 @@ import {
   ActivityIndicator,
   FlatList,
   Text as RNText,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -197,6 +197,9 @@ export default function SharedMediaScreen() {
   const saving = useRef(false)
   const uploaded = useRef(false)
   const batchIdRef = useRef('')
+  const scrollRef = useRef<ScrollView>(null)
+  const captionY = useRef(0)
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
   const mediaKey = media.map(item => item.contentUri).join('|')
   const previewWidth = Math.max(windowWidth - 32, 200)
 
@@ -321,6 +324,32 @@ export default function SharedMediaScreen() {
     })
   }, [isResolving, mediaKey])
 
+  useEffect(() => {
+    // Edge-to-edge Android does not resize the screen for the keyboard, and the
+    // iOS stack header eats the usual avoiding-view offset. Pad and scroll instead.
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const showSub = Keyboard.addListener(showEvent, event => {
+      setKeyboardHeight(event.endCoordinates.height)
+    })
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0))
+    return () => {
+      showSub.remove()
+      hideSub.remove()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (keyboardHeight <= 0) return
+    const frame = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(captionY.current - 12, 0),
+        animated: true,
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [keyboardHeight])
+
   const items = draft.length > 0 ? draft : failed
   const pending = failed.length > 0 ? failed : draft
   const many = items.length > 1
@@ -334,12 +363,15 @@ export default function SharedMediaScreen() {
 
   return (
     <View style={{flex: 1}}>
-      <KeyboardAvoidingView
-        style={{flex: 1}}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{padding: 16, gap: 16}}>
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{
+          padding: 16,
+          gap: 16,
+          paddingBottom: 16 + keyboardHeight,
+        }}>
           {phase === 'checking' || isResolving ? <ActivityIndicator /> : null}
           {phase === 'signed_out' ? <Text>{t('shared_media_sign_in')}</Text> : null}
           {phase === 'empty' ? <Text>{t('shared_media_empty')}</Text> : null}
@@ -361,15 +393,28 @@ export default function SharedMediaScreen() {
             </View>
           ) : null}
           {phase === 'compose' || phase === 'save_failed' ? (
-            <TextInput
-              placeholder={t('shared_media_caption')}
-              value={caption}
-              onChangeText={value => setCaption(value.slice(0, CAPTION_MAX))}
-              multiline
-              editable={phase !== 'saving'}
-              textAlignVertical="top"
-              style={{minHeight: 96}}
-            />
+            <View
+              onLayout={event => {
+                captionY.current = event.nativeEvent.layout.y
+              }}>
+              <TextInput
+                placeholder={t('shared_media_caption')}
+                value={caption}
+                onChangeText={value => setCaption(value.slice(0, CAPTION_MAX))}
+                multiline
+                editable
+                onFocus={() => {
+                  requestAnimationFrame(() => {
+                    scrollRef.current?.scrollTo({
+                      y: Math.max(captionY.current - 12, 0),
+                      animated: true,
+                    })
+                  })
+                }}
+                textAlignVertical="top"
+                style={{minHeight: 96}}
+              />
+            </View>
           ) : null}
           {phase === 'compose' || phase === 'saving' || phase === 'save_failed' ? (
             <View style={{flexDirection: 'row', gap: 12}}>
@@ -393,8 +438,7 @@ export default function SharedMediaScreen() {
               {t('close')}
             </Button>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </ScrollView>
       {viewerIndex != null && items.length > 0 ? (
         <MediaViewer
           items={items}

@@ -1,12 +1,12 @@
 import {Asset} from 'expo-asset'
 import {Image} from 'expo-image'
 import React, {useEffect, useMemo, useState} from 'react'
-import {Pressable, StyleProp, ViewStyle} from 'react-native'
+import {Pressable, StyleProp, View, ViewStyle} from 'react-native'
 
 import {resolveBundledSticker} from '@/components/Messages/bundledStickers'
 
 /** Bump when League sticker art changes so expo-image drops stale frames. */
-export const STICKER_PACK_VERSION = 'safari-v2'
+export const STICKER_PACK_VERSION = 'safari-v3'
 
 export type MessageStickerProps = {
   /** Remote URL fallback when the sticker is not in the bundled League pack. */
@@ -16,6 +16,7 @@ export type MessageStickerProps = {
   label?: string
   animated?: boolean
   size?: number
+  borderRadius?: number
   headers?: Record<string, string>
   onPress?: () => void
   style?: StyleProp<ViewStyle>
@@ -32,6 +33,7 @@ export default function MessageSticker({
   label,
   animated = true,
   size = 120,
+  borderRadius,
   headers,
   onPress,
   style,
@@ -87,16 +89,34 @@ export default function MessageSticker({
 
   const shouldAnimate = animated || bundled != null
 
+  const isWidescreenWebp = /^(bow|dance|wave|wai|ok)_(monkey|tiger)$/i.test(
+    String(stickerKey || ''),
+  )
+  const boxWidth = isWidescreenWebp ? Math.round(size * 1.15) : size
+  const boxHeight = isWidescreenWebp ? Math.round((boxWidth * 9) / 16) : size
+  const radius = borderRadius ?? Math.round(boxHeight * 0.16)
+
   const image = (
-    <Image
-      source={source}
-      style={{width: size, height: size}}
-      contentFit="contain"
-      accessibilityLabel={label || 'Sticker'}
-      autoplay={shouldAnimate}
-      recyclingKey={recyclingKey}
-      cachePolicy="none"
-    />
+    <View
+      style={{
+        width: boxWidth,
+        height: boxHeight,
+        borderRadius: radius,
+        overflow: 'hidden',
+      }}>
+      <Image
+        source={source}
+        style={{
+          width: boxWidth,
+          height: boxHeight,
+        }}
+        contentFit={isWidescreenWebp ? 'cover' : 'contain'}
+        accessibilityLabel={label || 'Sticker'}
+        autoplay={shouldAnimate}
+        recyclingKey={recyclingKey}
+        cachePolicy="none"
+      />
+    </View>
   )
   if (!onPress) return image
   return (

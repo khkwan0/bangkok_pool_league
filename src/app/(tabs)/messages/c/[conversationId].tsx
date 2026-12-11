@@ -9,6 +9,10 @@ import MessageReactions, {
 } from '@/components/Messages/MessageReactions'
 import {MessageSocketDot} from '@/components/Messages/MessageSocketStatus'
 import MessageSticker from '@/components/Messages/MessageSticker'
+import {
+  BUNDLED_STICKER_PACK,
+  matchBundledStickers,
+} from '@/components/Messages/bundledStickers'
 import VoiceMessagePlayer from '@/components/Messages/VoiceMessagePlayer'
 import SpeechLevelMeter from '@/components/SpeechLevelMeter'
 import {ThemedText as Text} from '@/components/ThemedText'
@@ -472,25 +476,16 @@ export default function ConversationScreen() {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [reactFor, setReactFor] = useState<number | null>(null)
   const {i18n} = useTranslation()
-  const [stickers, setStickers] = useState<
-    Array<{
-      id: number
-      image_url: string
-      key?: string | null
-      label: string
-      animated?: boolean
-    }>
-  >([])
+  type StickerItem = {
+    id: number
+    image_url: string
+    key?: string | null
+    label: string
+    animated?: boolean
+  }
+  const [stickers, setStickers] = useState<StickerItem[]>([])
   const [showStickers, setShowStickers] = useState(false)
-  const [suggestions, setSuggestions] = useState<
-    Array<{
-      id: number
-      image_url: string
-      key?: string | null
-      label: string
-      animated?: boolean
-    }>
-  >([])
+  const [suggestions, setSuggestions] = useState<StickerItem[]>([])
   const audioRecorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
     isMeteringEnabled: true,
@@ -791,12 +786,98 @@ export default function ConversationScreen() {
     })
   }, [])
 
+  const fallbackBundledStickers = React.useMemo<StickerItem[]>(
+    () =>
+      BUNDLED_STICKER_PACK.map((item, idx) => ({
+        id: -(idx + 1),
+        image_url: '',
+        key: item.key,
+        label: item.label,
+        animated: item.animated,
+      })),
+    [],
+  )
+
+  const fetchStickerCatalog = React.useCallback(async (): Promise<
+    StickerItem[]
+  > => {
+    const tokenValue = token || (await AsyncStorage.getItem('jwt')) || ''
+    if (!tokenValue) return fallbackBundledStickers
+    const base = apiBase.replace(/\/$/, '')
+    try {
+      const res = await fetch(`${base}/message/stickers`, {
+        headers: {Authorization: `Bearer ${tokenValue}`},
+      })
+      const data = await res.json()
+      if (data?.status === 'ok' && Array.isArray(data.data)) {
+        const remote: StickerItem[] = data.data.flatMap(
+          (pack: {stickers: StickerItem[]}) => pack.stickers || [],
+        )
+        if (remote.length > 0) {
+          setStickers(remote)
+          return remote
+        }
+      }
+    } catch {
+      // Fall back to bundled stickers below.
+    }
+    return fallbackBundledStickers
+  }, [token, apiBase, fallbackBundledStickers])
+
+  const sendSticker = React.useCallback(
+    async (sticker: StickerItem) => {
+      let targetId = sticker.id
+      if (targetId <= 0 && sticker.key) {
+        const catalog = await fetchStickerCatalog()
+        const found = catalog.find(
+          s => s.key?.toLowerCase() === sticker.key?.toLowerCase(),
+        )
+        if (found && found.id > 0) targetId = found.id
+      }
+      if (targetId > 0) {
+        void send({stickerId: targetId, body: ''})
+      } else {
+        Alert.alert(
+          'Stickers unavailable',
+          'Could not send sticker right now.',
+        )
+      }
+    },
+    [fetchStickerCatalog],
+  )
+
   useEffect(() => {
-    if (showStickers || text.trim().length < 2 || !token) {
+    if (!token) return
+    void fetchStickerCatalog()
+  }, [token, apiBase, fetchStickerCatalog])
+
+  useEffect(() => {
+    if (showStickers || text.trim().length < 2) {
       setSuggestions([])
       return
     }
     const lang = (i18n.language || 'en').slice(0, 2)
+    const idByKey = new Map<string, StickerItem>()
+    for (const s of stickers) {
+      if (s.key) idByKey.set(s.key.toLowerCase(), s)
+    }
+    const localMatches: StickerItem[] = matchBundledStickers(text, lang).map(
+      (item, idx) => {
+        const matchedRemote = idByKey.get(item.key.toLowerCase())
+        return (
+          matchedRemote ?? {
+            id: -(idx + 1),
+            image_url: '',
+            key: item.key,
+            label: item.label,
+            animated: item.animated,
+          }
+        )
+      },
+    )
+    setSuggestions(localMatches)
+
+    if (!token) return
     const timer = setTimeout(() => {
       const base = apiBase.replace(/\/$/, '')
       void fetch(
@@ -807,12 +888,33 @@ export default function ConversationScreen() {
       )
         .then(res => res.json())
         .then(data => {
-          if (data.status === 'ok') setSuggestions(data.data)
+          if (data?.status === 'ok' && Array.isArray(data.data)) {
+            const remote: StickerItem[] = data.data
+            const seen = new Set(
+              localMatches.map(s => (s.key || '').toLowerCase()).filter(Boolean),
+            )
+            const remoteByKey = new Map(
+              remote
+                .filter(s => s.key)
+                .map(s => [String(s.key).toLowerCase(), s]),
+            )
+            const merged = localMatches.map(s => {
+              const hit = s.key ? remoteByKey.get(s.key.toLowerCase()) : undefined
+              return hit ?? s
+            })
+            for (const s of remote) {
+              const k = (s.key || '').toLowerCase()
+              if (k && seen.has(k)) continue
+              if (k) seen.add(k)
+              merged.push(s)
+            }
+            setSuggestions(merged)
+          }
         })
         .catch(() => undefined)
     }, 160)
     return () => clearTimeout(timer)
-  }, [text, showStickers, token, apiBase, i18n.language])
+  }, [text, showStickers, token, apiBase, i18n.language, stickers])
 
   useEffect(() => {
     void load({markRead: true})
@@ -1231,11 +1333,24 @@ export default function ConversationScreen() {
                     New messages
                   </Text>
                 ) : null}
+                {Boolean(item.sticker) && !mine && item.sender_nickname ? (
+                  <RNText
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: colors.muted,
+                      marginLeft: 44,
+                      marginBottom: 4,
+                    }}>
+                    {item.sender_nickname}
+                  </RNText>
+                ) : null}
                 <Box
                   style={{
                     marginBottom: 10,
                     flexDirection: 'row',
-                    alignItems: 'flex-start',
+                    alignItems: item.sticker ? 'center' : 'flex-start',
                     gap: 8,
                     alignSelf: mine ? 'flex-end' : 'flex-start',
                     maxWidth: '100%',
@@ -1330,7 +1445,7 @@ export default function ConversationScreen() {
                     </Box>
                   ) : null}
                   <Box style={{maxWidth: '70%', minWidth: 0, flexShrink: 1}}>
-                    {!mine && item.sender_nickname ? (
+                    {!item.sticker && !mine && item.sender_nickname ? (
                       <RNText
                         numberOfLines={1}
                         style={{
@@ -1627,7 +1742,7 @@ export default function ConversationScreen() {
             )
           }}
         />
-        {suggestions.length > 0 && false ? (
+        {suggestions.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -1646,8 +1761,12 @@ export default function ConversationScreen() {
             }}>
             {suggestions.map(sticker => (
               <MessageSticker
-                key={sticker.id}
-                uri={mediaUrl(sticker.image_url, apiBase)}
+                key={sticker.key || sticker.id}
+                uri={
+                  sticker.image_url
+                    ? mediaUrl(sticker.image_url, apiBase)
+                    : undefined
+                }
                 stickerKey={sticker.key}
                 label={sticker.label}
                 animated={Boolean(sticker.animated)}
@@ -1656,7 +1775,7 @@ export default function ConversationScreen() {
                 onPress={() => {
                   setText('')
                   setSuggestions([])
-                  void send({stickerId: sticker.id, body: ''})
+                  void sendSticker(sticker)
                 }}
               />
             ))}
@@ -1678,21 +1797,27 @@ export default function ConversationScreen() {
               gap: 8,
             }}
             keyboardShouldPersistTaps="handled">
-            {stickers.map(sticker => (
-              <MessageSticker
-                key={sticker.id}
-                uri={mediaUrl(sticker.image_url, apiBase)}
-                stickerKey={sticker.key}
-                label={sticker.label}
-                animated={Boolean(sticker.animated)}
-                headers={headers}
-                size={72}
-                onPress={() => {
-                  setShowStickers(false)
-                  void send({stickerId: sticker.id, body: ''})
-                }}
-              />
-            ))}
+            {(stickers.length > 0 ? stickers : fallbackBundledStickers).map(
+              sticker => (
+                <MessageSticker
+                  key={sticker.key || sticker.id}
+                  uri={
+                    sticker.image_url
+                      ? mediaUrl(sticker.image_url, apiBase)
+                      : undefined
+                  }
+                  stickerKey={sticker.key}
+                  label={sticker.label}
+                  animated={Boolean(sticker.animated)}
+                  headers={headers}
+                  size={72}
+                  onPress={() => {
+                    setShowStickers(false)
+                    void sendSticker(sticker)
+                  }}
+                />
+              ),
+            )}
           </ScrollView>
         ) : null}
         <Box
@@ -1980,42 +2105,28 @@ export default function ConversationScreen() {
                       />
                     </TouchableOpacity>
                   </Box>
-                  {/*
                   <Box style={{flexDirection: 'row'}}>
-            <TouchableOpacity
-              onPress={async () => {
-                const opening = !showStickers
-                setShowStickers(opening)
-                // Always refetch when opening so pack/key/art bumps show up.
-                if (!opening) return
-                const tokenValue =
-                  token || (await AsyncStorage.getItem('jwt')) || ''
-                const base = apiBase.replace(/\/$/, '')
-                const res = await fetch(base + '/message/stickers', {
-                  headers: {Authorization: `Bearer ${tokenValue}`},
-                })
-                const data = await res.json()
-                if (data.status === 'ok') {
-                  setStickers(
-                    data.data.flatMap(
-                      (pack: {stickers: typeof stickers}) => pack.stickers,
-                    ),
-                  )
-                }
-              }}
-              style={{
-                width: 34,
-                height: 34,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Ionicons
-                name="happy-outline"
-                size={20}
-                color={showStickers ? colors.accent : iconColor}
-              />
-            </TouchableOpacity>
-            */}
+                    <TouchableOpacity
+                      accessibilityLabel="Stickers"
+                      onPress={async () => {
+                        const opening = !showStickers
+                        setShowStickers(opening)
+                        if (!opening) return
+                        await fetchStickerCatalog()
+                      }}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <Ionicons
+                        name="happy-outline"
+                        size={20}
+                        color={showStickers ? colors.accent : iconColor}
+                      />
+                    </TouchableOpacity>
+                  </Box>
                 </Box>
                 <TextInput
                   value={text}

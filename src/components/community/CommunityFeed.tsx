@@ -1,12 +1,13 @@
 import {CommentsSheet} from '@/components/community/CommentsSheet'
 import {CommunityPost} from '@/components/community/CommunityPost'
+import {Ionicons} from '@expo/vector-icons'
 import {useFeedPalette} from '@/components/community/feedPalette'
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useNetwork} from '@/hooks/useNetwork'
 import {parseGalleryPage, type GalleryPost} from '@/lib/communityGallery'
 import {leagueRequestHeaders} from '@/lib/leagueRequest'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import {useFocusEffect} from 'expo-router'
+import {useFocusEffect, useRouter} from 'expo-router'
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {
@@ -27,6 +28,7 @@ type MediaAuth = {base: string; headers: Record<string, string>}
 
 export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
   const {t} = useTranslation()
+  const router = useRouter()
   const palette = useFeedPalette()
   const insets = useSafeAreaInsets()
   const {width: windowWidth} = useWindowDimensions()
@@ -52,20 +54,8 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(false)
   const [done, setDone] = useState(false)
-  const [visibleIds, setVisibleIds] = useState<string[]>([])
   const [commentsBatchId, setCommentsBatchId] = useState<string | null>(null)
   const [media, setMedia] = useState<MediaAuth>({base: '', headers: {}})
-
-  const viewabilityConfig = useRef({itemVisiblePercentThreshold: 55}).current
-  const onViewableItemsChanged = useRef(
-    ({viewableItems}: {viewableItems: Array<{item?: GalleryPost}>}) => {
-      setVisibleIds(
-        viewableItems
-          .map(entry => entry.item?.batchId)
-          .filter((id): id is string => Boolean(id)),
-      )
-    },
-  ).current
 
   useFocusEffect(
     useCallback(() => {
@@ -199,15 +189,37 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
     : null
 
   return (
-    <View style={[styles.screen, {backgroundColor: palette.screen}]}>
+    <View style={[styles.screen, {backgroundColor: palette.screen, paddingTop: insets.top}]}>
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('back')}
+            hitSlop={12}
+            onPress={() => router.back()}
+            style={styles.backBtn}>
+            <Ionicons name="chevron-back" size={26} color={palette.text} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create post"
+            hitSlop={12}
+            onPress={() => router.push('/community/create' as any)}>
+            <Ionicons name="add" size={28} color={palette.text} />
+          </Pressable>
+        </View>
+        <View style={styles.headerCenter}>
+          <Text style={[styles.headerTitle, {color: palette.text}]} numberOfLines={1}>
+            {t('community')}
+          </Text>
+        </View>
+        <View style={styles.headerRight} />
+      </View>
       <FlatList
         ref={listRef}
         style={{flex: 1, width: '100%'}}
         data={posts}
         keyExtractor={item => item.batchId}
-        extraData={visibleIds}
-        viewabilityConfig={viewabilityConfig}
-        onViewableItemsChanged={onViewableItemsChanged}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={1.2}
@@ -232,7 +244,7 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
           fillIfShort()
         }}
         contentContainerStyle={{
-          paddingBottom: Math.max(insets.bottom, 12) + 12,
+          paddingBottom: Math.max(insets.bottom, 12) + 80,
           flexGrow: posts.length === 0 ? 1 : undefined,
           alignItems: posts.length === 0 ? 'stretch' : 'center',
         }}
@@ -285,7 +297,6 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
           <CommunityPost
             post={item}
             width={column}
-            inView={visibleIds.includes(item.batchId)}
             media={media}
             userId={userId}
             onPatch={patchPost}
@@ -308,6 +319,38 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
 
 const styles = StyleSheet.create({
   screen: {flex: 1},
+  header: {
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  headerLeft: {
+    width: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backBtn: {
+    marginLeft: -5,
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerRight: {
+    width: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  headerTitle: {
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
   empty: {
     flex: 1,
     minHeight: 280,
