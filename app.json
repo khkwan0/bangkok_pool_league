@@ -87,6 +87,7 @@
     },
     "plugins": [
       "./plugins/withAndroidFirebaseNotificationManifest",
+      "./plugins/withIosDevelopmentTeam",
       "expo-router",
       [
         "expo-navigation-bar",
