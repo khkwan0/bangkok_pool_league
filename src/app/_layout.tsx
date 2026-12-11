@@ -440,6 +440,13 @@ function RootLayout() {
                         headerBackTitle: t('back'),
                       }}
                     />
+                    <Stack.Screen
+                      name="community"
+                      options={{
+                        title: t('community'),
+                        headerBackTitle: t('back'),
+                      }}
+                    />
                   </Stack>
                 </MatchProvider>
               </LayoutModeProvider>

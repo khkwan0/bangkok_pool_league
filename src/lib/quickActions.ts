@@ -7,6 +7,7 @@ import type {ComponentProps} from 'react'
 import type MCI from '@expo/vector-icons/MaterialCommunityIcons'
 
 export type QuickActionId =
+  | 'community'
   | 'support'
   | 'announcements'
   | 'forums'
@@ -40,6 +41,7 @@ export type QuickActionDef = {
 
 /** Current FAB sheet order — reset target when preference is cleared. */
 export const DEFAULT_FAB_QUICK_ACTIONS: QuickActionId[] = [
+  'community',
   'support',
   'announcements',
   'forums',
@@ -56,6 +58,7 @@ export const DEFAULT_FAB_QUICK_ACTIONS: QuickActionId[] = [
 
 /** Full catalog (Settings + FAB), no duplicates. Order is display order in prefs UI for hidden chips. */
 export const ALL_QUICK_ACTIONS: QuickActionId[] = [
+  'community',
   'support',
   'announcements',
   'forums',
@@ -82,6 +85,13 @@ export const ALL_QUICK_ACTIONS: QuickActionId[] = [
 const ALL_IDS = new Set<string>(ALL_QUICK_ACTIONS)
 
 export const QUICK_ACTION_DEFS: Record<QuickActionId, QuickActionDef> = {
+  community: {
+    id: 'community',
+    labelKey: 'community',
+    icon: 'image-multiple-outline',
+    iconColor: '#E11D48',
+    iconBackground: 'rgba(225, 29, 72, 0.15)',
+  },
   support: {
     id: 'support',
     labelKey: 'support',

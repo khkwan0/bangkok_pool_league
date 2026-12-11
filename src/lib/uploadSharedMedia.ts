@@ -2,8 +2,9 @@ import config from '@/config'
 import {leagueRequestHeaders} from '@/lib/leagueRequest'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {File, Paths} from 'expo-file-system'
+import {manipulateAsync, SaveFormat} from 'expo-image-manipulator'
 import {createVideoPlayer} from 'expo-video'
-import {Image, Platform} from 'react-native'
+import {Platform} from 'react-native'
 
 export type SharedUploadItem = {
   contentUri: string
@@ -17,7 +18,7 @@ export type SharedUploadItem = {
 
 export type SharedUploadResult =
   | {ok: true}
-  | {ok: false; unauthorized?: boolean}
+  | {ok: false; unauthorized?: boolean; error?: string}
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|3gp|3gpp)$/i
@@ -63,14 +64,28 @@ function fileBytes(file: File, fallback: number | null | undefined): number | nu
   return typeof fallback === 'number' && fallback >= 0 ? fallback : null
 }
 
-function imageDimensions(uri: string): Promise<{width: number; height: number} | null> {
-  return new Promise(resolve => {
-    Image.getSize(
-      uri,
-      (width, height) => resolve({width, height}),
-      () => resolve(null),
-    )
-  })
+async function prepareUploadFile(
+  item: SharedUploadItem,
+  index: number,
+): Promise<{file: File; width: number | null; height: number | null}> {
+  const copied = copyForUpload(item.contentUri, uploadName(item, index))
+  if (item.contentType !== 'image') {
+    return {file: copied, width: null, height: null}
+  }
+  try {
+    const jpeg = await manipulateAsync(copied.uri, [], {
+      compress: 0.9,
+      format: SaveFormat.JPEG,
+    })
+    return {
+      file: new File(jpeg.uri),
+      width: jpeg.width ?? null,
+      height: jpeg.height ?? null,
+    }
+  } catch (error) {
+    console.warn('shared image jpeg conversion failed', error)
+    return {file: copied, width: null, height: null}
+  }
 }
 
 async function videoFacts(uri: string): Promise<{
@@ -103,29 +118,36 @@ async function videoFacts(uri: string): Promise<{
   }
 }
 
+export function newShareBatchId(): string {
+  return `share_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+}
+
 export async function uploadSharedMedia(
   item: SharedUploadItem,
   index: number,
   token: string,
+  batchId: string,
+  caption?: string,
 ): Promise<SharedUploadResult> {
-  const file = copyForUpload(item.contentUri, uploadName(item, index))
-  const dimensions =
-    item.contentType === 'image' ? await imageDimensions(file.uri) : null
+  const prepared = await prepareUploadFile(item, index)
+  const file = prepared.file
   const video = item.contentType === 'video' ? await videoFacts(file.uri) : null
   const metadata = {
     shareType: item.shareType || item.contentType,
-    declaredMime: item.mimeType || null,
+    declaredMime: item.contentType === 'image' ? 'image/jpeg' : item.mimeType || null,
     contentMimeType: item.contentMimeType || video?.mimeType || null,
     contentType: item.contentType,
-    originalName: item.originalName || null,
+    originalName: file.name || item.originalName || null,
     clientContentSize: fileBytes(file, item.contentSize),
-    width: dimensions?.width ?? video?.width ?? null,
-    height: dimensions?.height ?? video?.height ?? null,
+    width: prepared.width ?? video?.width ?? null,
+    height: prepared.height ?? video?.height ?? null,
     durationMs: video?.durationMs ?? null,
   }
   const body = new FormData()
   body.append('file', file)
   body.append('metadata', JSON.stringify(metadata))
+  body.append('batchId', batchId)
+  if (caption?.trim()) body.append('caption', caption.trim())
   const response = await fetch(`${await apiBase()}/shared-media`, {
     method: 'POST',
     body,
@@ -134,12 +156,44 @@ export async function uploadSharedMedia(
       Authorization: `Bearer ${token}`,
     },
   })
-  const json = (await response.json().catch(() => null)) as {status?: string} | null
+  const json = (await response.json().catch(() => null)) as {
+    status?: string
+    error?: string
+  } | null
+  if (!response.ok || json?.status !== 'ok') {
+    console.warn('shared-media upload failed', response.status, json)
+  }
   if (response.status === 401) {
-    return {ok: false, unauthorized: true}
+    return {ok: false, unauthorized: true, error: json?.error}
   }
   if (!response.ok || json?.status !== 'ok') {
-    return {ok: false}
+    return {ok: false, error: json?.error}
   }
   return {ok: true}
+}
+
+export async function saveShareCaption(
+  batchId: string,
+  caption: string,
+  token: string,
+): Promise<boolean> {
+  const response = await fetch(
+    `${await apiBase()}/gallery/${encodeURIComponent(batchId)}/caption`,
+    {
+      method: 'PUT',
+      headers: {
+        ...leagueRequestHeaders(),
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({body: caption}),
+    },
+  )
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    console.warn('shared caption failed', response.status, detail)
+    return false
+  }
+  const json = (await response.json().catch(() => null)) as {status?: string} | null
+  return json?.status === 'ok'
 }

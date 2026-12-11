@@ -12,7 +12,7 @@
     },
     "bkkleague": {
       "command": "node",
-      "args": ["/Users/ken/dev/bkkleague_backend/scripts/bkkleague-mcp.mjs"]
+      "args": ["/Users/ken/dev/bkkleague/bkkleague_backend/scripts/bkkleague-mcp.mjs"]
     }
   }
 }

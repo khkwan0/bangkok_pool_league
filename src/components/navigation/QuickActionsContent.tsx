@@ -131,7 +131,7 @@ export function QuickActionsContent({
   )
 
   const visibleIds = React.useMemo(() => {
-    return actionIds.filter(id => {
+    const filtered = actionIds.filter(id => {
       if (id === 'admin') return isLeagueAdmin(user)
       if (id === 'betting') {
         return state.bettingEnabled && state.bettingOptedIn
@@ -143,6 +143,8 @@ export function QuickActionsContent({
       if (id === 'logout') return loggedIn
       return true
     })
+    // Keep Community at the top even when a saved order omits it.
+    return ['community' as const, ...filtered.filter(id => id !== 'community')]
   }, [
     actionIds,
     user,
@@ -160,6 +162,9 @@ export function QuickActionsContent({
 
   const onPressAction = (id: QuickActionId) => {
     switch (id) {
+      case 'community':
+        go('/community')
+        break
       case 'support':
         go('/Settings/Support')
         break
