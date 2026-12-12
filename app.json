@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bangkok Pool League",
     "slug": "bangkok_pool_league",
-    "version": "2.33",
+    "version": "2.34",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "bangkokpoolleague",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bangkok-pool-league",
-      "buildNumber": "202",
+      "buildNumber": "203",
       "googleServicesFile": "./GoogleService-Info.plist",
       "usesAppleSignIn": true,
       "associatedDomains": [
@@ -43,7 +43,7 @@
     },
     "android": {
       "package": "com.bangkok_pool_league",
-      "versionCode": 202,
+      "versionCode": 203,
       "googleServicesFile": "./firebase.google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
@@ -122,6 +122,7 @@
         }
       ],
       "./plugins/withAndroidKeepCoinFlipResources",
+      "./plugins/withAndroidKeepShareIntoScheme",
       [
         "expo-notifications",
         {
