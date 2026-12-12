@@ -149,6 +149,7 @@ export default function Finalizer({matchInfo}: {matchInfo: any}) {
 
   function canActForTeam(teamId: number): boolean {
     const userId = state.user?.id
+    if (Boolean(matchState.matchInfo?.is_friendly) && userId != null) return true
     if (isLeagueAdmin(state.user)) return true
     if (userId == null || !teamId) return false
     const roster = matchState.teams?.[teamId]

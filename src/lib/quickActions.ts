@@ -17,6 +17,7 @@ export type QuickActionId =
   | 'settings'
   | 'teams'
   | 'tournaments'
+  | 'create_friendly'
   | 'coin_flip'
   | 'change_league'
   | 'info_and_guides'
@@ -48,6 +49,7 @@ export const DEFAULT_FAB_QUICK_ACTIONS: QuickActionId[] = [
   'achievements',
   'weeklies',
   'ai_assistant',
+  'create_friendly',
   'settings',
   'teams',
   'tournaments',
@@ -69,6 +71,7 @@ export const ALL_QUICK_ACTIONS: QuickActionId[] = [
   'admin',
   'teams',
   'tournaments',
+  'create_friendly',
   'statistics',
   'change_league',
   'info_and_guides',
@@ -154,6 +157,13 @@ export const QUICK_ACTION_DEFS: Record<QuickActionId, QuickActionDef> = {
     icon: 'trophy',
     iconColor: '#B45309',
     iconBackground: 'rgba(180, 83, 9, 0.15)',
+  },
+  create_friendly: {
+    id: 'create_friendly',
+    labelKey: 'create_friendly_match',
+    icon: 'handshake-outline',
+    iconColor: '#10B981',
+    iconBackground: 'rgba(16, 185, 129, 0.15)',
   },
   coin_flip: {
     id: 'coin_flip',

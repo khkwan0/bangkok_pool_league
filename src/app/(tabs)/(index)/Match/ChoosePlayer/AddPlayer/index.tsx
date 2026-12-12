@@ -262,12 +262,14 @@ const AddPlayer = () => {
     newplayer = false,
   ) {
     try {
-      await teams.AddExistingPlayerToTeam(
-        side === 'home'
-          ? state.matchInfo.home_team_id
-          : state.matchInfo.away_team_id,
-        playerId,
-      )
+      if (!state.matchInfo?.is_friendly) {
+        await teams.AddExistingPlayerToTeam(
+          side === 'home'
+            ? state.matchInfo.home_team_id
+            : state.matchInfo.away_team_id,
+          playerId,
+        )
+      }
       UpdateFramePlayers(
         frameIndex,
         side,

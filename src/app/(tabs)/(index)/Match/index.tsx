@@ -122,12 +122,19 @@ export default function ScoreSheet({
           section.noPlayers,
         )
         for (let i = 0; i < section.frames; i++) {
+          const spec = section.frameSpecs?.[i]
+          const frameType = spec?.type || section.type
+          const frameNoPlayers = resolveNoPlayers(
+            frameType,
+            noPlayersByType,
+            spec?.noPlayers ?? section.noPlayers,
+          )
           const _frame: FrameType = {
             frameNumber: frameNumber,
             section: sectionCount,
             mfpp: section.mfpp,
-            type: section.type,
-            noPlayers,
+            type: frameType,
+            noPlayers: frameNoPlayers,
             valuePerLeg: section.valuePerLeg ?? 1,
             winner: 0,
             homePlayerIds: [],

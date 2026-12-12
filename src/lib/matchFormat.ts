@@ -51,6 +51,12 @@ export function parseMatchFormat(raw: unknown): DivisionFormatLite | null {
   }
 }
 
+export type FrameSpec = {
+  type: string
+  label?: string
+  noPlayers?: number
+}
+
 export type FormatSubsection = {
   frames: number
   type: string
@@ -58,6 +64,8 @@ export type FormatSubsection = {
   noPlayers?: number
   /** Match-score weight of each completed row in this section. Default 1. */
   valuePerLeg?: number
+  /** Optional per-game overrides when games within a section differ. */
+  frameSpecs?: FrameSpec[]
 }
 
 /** Map frame_types.short_name → no_players for scoresheet slot counts. */
@@ -112,7 +120,8 @@ export function resolveFormatSubsections(raw: unknown): FormatSubsection[] {
       .filter(item => item && typeof item === 'object')
       .map(item => {
         const section = item as Record<string, unknown>
-        const noPlayersRaw = section.no_players ?? section.noPlayers
+        const noPlayersRaw =
+          section.no_players ?? section.noPlayers ?? section.minPlayers
         const noPlayers = Number(noPlayersRaw)
         return {
           frames: Number(section.frames) || 0,
@@ -127,6 +136,25 @@ export function resolveFormatSubsections(raw: unknown): FormatSubsection[] {
             Number.isFinite(noPlayers) && noPlayers > 0
               ? Math.trunc(noPlayers)
               : undefined,
+          frameSpecs: Array.isArray(section.frameSpecs)
+            ? section.frameSpecs
+                .filter(
+                  (s): s is Record<string, unknown> =>
+                    Boolean(s) && typeof s === 'object',
+                )
+                .map(s => {
+                  const np = Number(
+                    s.noPlayers ?? s.no_players ?? s.minPlayers ?? s.min_players,
+                  )
+                  return {
+                    type: String(s.type ?? ''),
+                    label: s.label ? String(s.label) : undefined,
+                    noPlayers:
+                      Number.isFinite(np) && np > 0 ? Math.trunc(np) : undefined,
+                  }
+                })
+                .filter(s => Boolean(s.type))
+            : undefined,
         }
       })
       .filter(section => section.frames > 0)

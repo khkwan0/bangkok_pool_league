@@ -143,8 +143,21 @@ export function QuickActionsContent({
       if (id === 'logout') return loggedIn
       return true
     })
-    // Keep Community at the top even when a saved order omits it.
-    return ['community' as const, ...filtered.filter(id => id !== 'community')]
+    // Keep Community at the top and ensure Create Friendly appears right under AI Assistant.
+    let withFriendly = filtered
+    if (!filtered.includes('create_friendly')) {
+      const aiIdx = filtered.indexOf('ai_assistant')
+      if (aiIdx >= 0) {
+        withFriendly = [
+          ...filtered.slice(0, aiIdx + 1),
+          'create_friendly' as const,
+          ...filtered.slice(aiIdx + 1),
+        ]
+      } else {
+        withFriendly = ['create_friendly' as const, ...filtered]
+      }
+    }
+    return ['community' as const, ...withFriendly.filter(id => id !== 'community')]
   }, [
     actionIds,
     user,
@@ -198,6 +211,9 @@ export function QuickActionsContent({
         break
       case 'tournaments':
         go('/(tabs)/(index)/cups')
+        break
+      case 'create_friendly':
+        go('/Settings/CreateFriendly')
         break
       case 'statistics':
         go('/statistics')
