@@ -52,7 +52,7 @@ export default function MessagesLayout() {
         />
         <Stack.Screen
           name="new-group"
-          options={{headerShown: true, title: 'Create a group'}}
+          options={{headerShown: true, title: 'New message'}}
         />
         <Stack.Screen
           name="blocked"

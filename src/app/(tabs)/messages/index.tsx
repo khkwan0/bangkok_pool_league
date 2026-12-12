@@ -387,8 +387,13 @@ export default function MessagesScreen() {
             <Ionicons name="ban-outline" size={22} color={colors.ink} />
           </Pressable>
           <Pressable
-            accessibilityLabel="New group"
-            onPress={() => router.push('/messages/new-group' as any)}
+            accessibilityLabel="New message"
+            onPress={() =>
+              router.push({
+                pathname: '/messages/new-group',
+                params: {mode: tab === 'group' ? 'group' : 'chat'},
+              } as any)
+            }
             style={{
               width: 32,
               height: 32,

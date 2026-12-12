@@ -565,6 +565,8 @@ export const useAccount = () => {
         String(mime || '').startsWith('image/') ||
         /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(String(name || uri))
       let uploadUri = uri
+      let uploadName = name || 'file'
+      let uploadMime = mime || 'application/octet-stream'
       // Chat attachments require a jpeg/png/gif/webp name+type; normalize photos
       // (including HEIC) the same way avatar upload does.
       if (looksImage) {
@@ -573,14 +575,18 @@ export const useAccount = () => {
           format: SaveFormat.JPEG,
         })
         uploadUri = jpeg.uri
+        uploadMime = 'image/jpeg'
+        uploadName = name
+          ? name.replace(/\.[a-z0-9]+$/i, '') + '.jpg'
+          : 'photo.jpg'
       }
-      const data = new FormData()
-      data.append('file', new File(uploadUri))
       const headers = {
         ...leagueRequestHeaders(),
         Authorization: 'Bearer ' + token,
       }
       if (typeof onProgress !== 'function') {
+        const data = new FormData()
+        data.append('file', new File(uploadUri))
         const res = await fetch(apiDomain + '/message/attachments', {
           method: 'POST',
           body: data,
@@ -592,6 +598,15 @@ export const useAccount = () => {
         }
         return json
       }
+      // React Native's XMLHttpRequest serializes FormData parts via `{...value}`,
+      // which drops prototype getters (`uri`, `name`, `type`) on expo-file-system's
+      // native `File` object. XHR requires the plain RN `{uri, name, type}` shape.
+      const xhrData = new FormData()
+      xhrData.append('file', {
+        uri: uploadUri,
+        name: uploadName,
+        type: uploadMime,
+      })
       onProgress(0)
       return await new Promise(resolve => {
         const xhr = new XMLHttpRequest()
@@ -620,7 +635,8 @@ export const useAccount = () => {
           }
         }
         xhr.onerror = () => resolve({status: 'error'})
-        xhr.send(data)
+        xhr.onabort = () => resolve({status: 'error'})
+        xhr.send(xhrData)
       })
     } catch (e) {
       console.log(e)
