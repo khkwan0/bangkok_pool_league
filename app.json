@@ -155,6 +155,7 @@
       "expo-web-browser",
       "expo-font",
       "expo-image",
+      "./plugins/withIosShareActivation",
       [
         "expo-sharing",
         {
@@ -173,7 +174,6 @@
           }
         }
       ],
-      "./plugins/withIosShareActivation",
       "expo-video",
       "expo-status-bar",
       "./plugins/withIosMarketingVersion",

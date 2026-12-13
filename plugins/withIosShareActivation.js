@@ -12,6 +12,9 @@ const SHARE_EXTENSION = 'expo-sharing-extension'
  * beside the photo. Dictionary version 1 hides an extension unless it accepts
  * every offered type. Version 2 shows it when at least one item is a photo or
  * video. expo-sharing cannot emit that version key.
+ *
+ * List this plugin before expo-sharing. Dangerous iOS mods run in reverse
+ * plugin order, so the earlier entry runs after expo-sharing writes Info.plist.
  */
 function withIosShareActivation(config) {
   return withDangerousMod(config, [
@@ -24,7 +27,7 @@ function withIosShareActivation(config) {
       )
       if (!fs.existsSync(infoPlistPath)) {
         throw new Error(
-          `expo-sharing extension Info.plist was not written at ${infoPlistPath}. withIosShareActivation must run after the expo-sharing plugin.`,
+          `expo-sharing extension Info.plist was not written at ${infoPlistPath}. List withIosShareActivation before the expo-sharing plugin.`,
         )
       }
 
