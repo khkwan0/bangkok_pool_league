@@ -161,7 +161,10 @@
           "ios": {
             "enabled": true,
             "appGroupId": "group.com.bangkok-pool-league",
-            "activationRule": "SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.image\" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.movie\").@count <= 10 AND SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.image\" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO \"public.movie\").@count >= 1).@count >= 1"
+            "activationRule": {
+              "supportsImageWithMaxCount": 10,
+              "supportsMovieWithMaxCount": 10
+            }
           },
           "android": {
             "enabled": true,
@@ -170,6 +173,7 @@
           }
         }
       ],
+      "./plugins/withIosShareActivation",
       "expo-video",
       "expo-status-bar",
       "./plugins/withIosMarketingVersion",
