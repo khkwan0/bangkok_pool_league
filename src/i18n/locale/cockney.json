@@ -1250,7 +1250,7 @@
   "friendly_choose_team": "Pick a league team",
   "friendly_team_name_placeholder": "Stick in a team name",
   "friendly_match_format": "Match Format",
-  "friendly_login_required": "Log in first to set up a friendly, guv.",
+  "friendly_login_required": "Sign in to look after your friendlies.",
   "friendly_date_past_error": "Date has gotta be today or later.",
   "friendly_select_home_error": "Pick or type a home team.",
   "friendly_select_away_error": "Pick or type an away team.",
@@ -1296,5 +1296,18 @@
   "friendly_create_new_custom_format": "Create a new custom format",
   "friendly_no_saved_formats": "No saved formats yet, mate.",
   "friendly_select_custom_format_error": "Pick a custom format or make a new one first.",
-  "friendly_invalid_date_error": "Pick a proper date, mate."
+  "friendly_invalid_date_error": "Pick a proper date, mate.",
+  "friendlies": "Friendlies",
+  "friendly_manage_intro": "Set up, change, or bin the friendlies you booked. If the live sheet is up, you cannot touch it till you clear that sheet.",
+  "friendly_new": "New friendly",
+  "friendly_empty": "You have not set up a friendly yet.",
+  "friendly_edit_match": "Change it",
+  "friendly_delete_match": "Bin it",
+  "friendly_delete_match_confirm": "Bin this friendly?",
+  "friendly_in_progress_warning": "This one is on the go, so you cannot change or bin it. Clear the live sheet first.",
+  "friendly_clear_live": "Clear the live sheet",
+  "friendly_clear_live_confirm": "Wipe the live sheet for this one? The fixture stays, and you can change it after.",
+  "friendly_clear_live_done": "Live sheet cleared.",
+  "friendly_completed_locked": "A finished friendly cannot be changed.",
+  "friendly_not_found": "Cannot find that friendly."
 }

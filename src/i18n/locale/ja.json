@@ -1578,7 +1578,7 @@
   "friendly_choose_team": "リーグチームを選択",
   "friendly_team_name_placeholder": "チーム名を入力",
   "friendly_match_format": "試合形式",
-  "friendly_login_required": "親善試合を作成するにはログインしてください。",
+  "friendly_login_required": "親善試合を管理するにはログインしてください。",
   "friendly_date_past_error": "試合日は本日以降を選択してください。",
   "friendly_select_home_error": "ホームチームを選択または入力してください。",
   "friendly_select_away_error": "アウェイチームを選択または入力してください。",
@@ -1624,5 +1624,18 @@
   "friendly_create_new_custom_format": "新しいカスタム形式を作成",
   "friendly_no_saved_formats": "保存されたカスタム形式はまだありません。",
   "friendly_select_custom_format_error": "カスタム形式を選択するか、新しく作成してください。",
-  "friendly_invalid_date_error": "有効な試合日を選択してください。"
+  "friendly_invalid_date_error": "有効な試合日を選択してください。",
+  "friendlies": "親善試合",
+  "friendly_manage_intro": "自分が作成した親善試合を作成・編集・削除できます。ライブスコアがある試合は、スコアを消すまで変更できません。",
+  "friendly_new": "親善試合を作成",
+  "friendly_empty": "まだ親善試合がありません。",
+  "friendly_edit_match": "編集",
+  "friendly_delete_match": "削除",
+  "friendly_delete_match_confirm": "この親善試合を削除しますか？",
+  "friendly_in_progress_warning": "この試合は進行中のため、編集も削除もできません。ライブスコアを消去すると変更できます。",
+  "friendly_clear_live": "ライブスコアを消去",
+  "friendly_clear_live_confirm": "この試合のライブスコアを削除しますか？対戦カードは残り、その後編集できます。",
+  "friendly_clear_live_done": "ライブスコアを消去しました。",
+  "friendly_completed_locked": "終了した親善試合は変更できません。",
+  "friendly_not_found": "親善試合が見つかりません。"
 }

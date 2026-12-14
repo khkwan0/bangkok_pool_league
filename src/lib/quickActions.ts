@@ -160,7 +160,7 @@ export const QUICK_ACTION_DEFS: Record<QuickActionId, QuickActionDef> = {
   },
   create_friendly: {
     id: 'create_friendly',
-    labelKey: 'create_friendly_match',
+    labelKey: 'friendlies',
     icon: 'handshake-outline',
     iconColor: '#10B981',
     iconBackground: 'rgba(16, 185, 129, 0.15)',

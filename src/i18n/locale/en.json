@@ -1578,7 +1578,7 @@
   "friendly_choose_team": "Select a league team",
   "friendly_team_name_placeholder": "Enter team name",
   "friendly_match_format": "Match Format",
-  "friendly_login_required": "Please sign in to create a friendly match.",
+  "friendly_login_required": "Please sign in to manage friendly matches.",
   "friendly_date_past_error": "Match date must be today or in the future.",
   "friendly_select_home_error": "Please select or enter a home team.",
   "friendly_select_away_error": "Please select or enter an away team.",
@@ -1624,5 +1624,18 @@
   "friendly_create_new_custom_format": "Create a new custom format",
   "friendly_no_saved_formats": "No saved custom formats yet.",
   "friendly_select_custom_format_error": "Please select a custom format or create a new one.",
-  "friendly_invalid_date_error": "Please select a valid match date."
+  "friendly_invalid_date_error": "Please select a valid match date.",
+  "friendlies": "Friendlies",
+  "friendly_manage_intro": "Create, edit, or delete friendly matches you scheduled. A match with a live scoresheet cannot be changed until you clear it.",
+  "friendly_new": "New friendly",
+  "friendly_empty": "You have not created any friendly matches yet.",
+  "friendly_edit_match": "Edit friendly",
+  "friendly_delete_match": "Delete",
+  "friendly_delete_match_confirm": "Delete this friendly match?",
+  "friendly_in_progress_warning": "This match is in progress, so it cannot be edited or deleted. Clear the live scoresheet to unlock it.",
+  "friendly_clear_live": "Clear live scoresheet",
+  "friendly_clear_live_confirm": "Delete the live scoresheet for this match? The fixture stays, and you can edit it again.",
+  "friendly_clear_live_done": "Live scoresheet cleared.",
+  "friendly_completed_locked": "Completed friendlies cannot be changed.",
+  "friendly_not_found": "Friendly match not found."
 }

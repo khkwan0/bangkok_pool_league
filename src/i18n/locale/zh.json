@@ -1578,7 +1578,7 @@
   "friendly_choose_team": "选择联赛球队",
   "friendly_team_name_placeholder": "输入球队名称",
   "friendly_match_format": "赛制",
-  "friendly_login_required": "请登录后创建友谊赛。",
+  "friendly_login_required": "请登录后再管理友谊赛。",
   "friendly_date_past_error": "比赛日期必须是今天或未来日期。",
   "friendly_select_home_error": "请选择或输入主队。",
   "friendly_select_away_error": "请选择或输入客队。",
@@ -1624,5 +1624,18 @@
   "friendly_create_new_custom_format": "创建新的自定义赛制",
   "friendly_no_saved_formats": "暂无已保存的自定义赛制。",
   "friendly_select_custom_format_error": "请选择一个自定义赛制或创建一个新赛制。",
-  "friendly_invalid_date_error": "请选择有效的比赛日期。"
+  "friendly_invalid_date_error": "请选择有效的比赛日期。",
+  "friendlies": "友谊赛",
+  "friendly_manage_intro": "创建、编辑或删除你安排的友谊赛。已有实时记分的比赛在清除记分前不能修改或删除。",
+  "friendly_new": "新建友谊赛",
+  "friendly_empty": "你还没有创建友谊赛。",
+  "friendly_edit_match": "编辑",
+  "friendly_delete_match": "删除",
+  "friendly_delete_match_confirm": "删除这场友谊赛？",
+  "friendly_in_progress_warning": "这场比赛正在进行，不能编辑或删除。请先清除实时记分。",
+  "friendly_clear_live": "清除实时记分",
+  "friendly_clear_live_confirm": "删除这场比赛的实时记分？赛程会保留，之后可以再编辑。",
+  "friendly_clear_live_done": "已清除实时记分。",
+  "friendly_completed_locked": "已结束的友谊赛不能修改。",
+  "friendly_not_found": "找不到这场友谊赛。"
 }

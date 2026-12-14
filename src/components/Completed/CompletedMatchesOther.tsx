@@ -35,6 +35,7 @@ type MatchDate = {
     home_frames: number
     away_frames: number
     tournament_id?: number
+    is_friendly?: boolean | null
   }[]
 }
 

@@ -1572,7 +1572,7 @@
   "friendly_choose_team": "เลือกทีมในลีก",
   "friendly_team_name_placeholder": "กรอกชื่อทีม",
   "friendly_match_format": "รูปแบบการแข่งขัน",
-  "friendly_login_required": "กรุณาเข้าสู่ระบบเพื่อสร้างแมตช์กระชับมิตร",
+  "friendly_login_required": "กรุณาเข้าสู่ระบบเพื่อจัดการแมตช์กระชับมิตร",
   "friendly_date_past_error": "วันที่แข่งขันต้องเป็นวันนี้หรือในอนาคต",
   "friendly_select_home_error": "กรุณาเลือกหรือกรอกชื่อทีมเหย้า",
   "friendly_select_away_error": "กรุณาเลือกหรือกรอกชื่อทีมเยือน",
@@ -1618,5 +1618,18 @@
   "friendly_create_new_custom_format": "สร้างรูปแบบกำหนดเองใหม่",
   "friendly_no_saved_formats": "ยังไม่มีรูปแบบที่บันทึกไว้",
   "friendly_select_custom_format_error": "กรุณาเลือกรูปแบบกำหนดเองหรือสร้างใหม่",
-  "friendly_invalid_date_error": "กรุณาเลือกวันที่แข่งขันให้ถูกต้อง"
+  "friendly_invalid_date_error": "กรุณาเลือกวันที่แข่งขันให้ถูกต้อง",
+  "friendlies": "แมตช์กระชับมิตร",
+  "friendly_manage_intro": "สร้าง แก้ไข หรือลบแมตช์กระชับมิตรที่คุณจัดไว้ แมตช์ที่มีสกอร์สดจะแก้หรือลบไม่ได้จนกว่าจะล้างสกอร์สด",
+  "friendly_new": "สร้างแมตช์กระชับมิตร",
+  "friendly_empty": "คุณยังไม่ได้สร้างแมตช์กระชับมิตร",
+  "friendly_edit_match": "แก้ไข",
+  "friendly_delete_match": "ลบ",
+  "friendly_delete_match_confirm": "ลบแมตช์กระชับมิตรนี้หรือไม่?",
+  "friendly_in_progress_warning": "แมตช์นี้กำลังแข่งขันอยู่ จึงแก้ไขหรือลบไม่ได้ ล้างสกอร์สดก่อนจึงจะจัดการได้",
+  "friendly_clear_live": "ล้างสกอร์สด",
+  "friendly_clear_live_confirm": "ลบสกอร์สดของแมตช์นี้หรือไม่? นัดแข่งยังอยู่ และคุณจะแก้ไขได้อีกครั้ง",
+  "friendly_clear_live_done": "ล้างสกอร์สดแล้ว",
+  "friendly_completed_locked": "แมตช์กระชับมิตรที่จบแล้วแก้ไขไม่ได้",
+  "friendly_not_found": "ไม่พบแมตช์กระชับมิตร"
 }
