@@ -33,7 +33,18 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
+import {Gesture, GestureDetector, GestureHandlerRootView} from 'react-native-gesture-handler'
+import Reanimated, {
+  clamp,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+
+const MIN_SCALE = 1
+const MAX_SCALE = 4
 
 type MediaAuth = {
   base: string
@@ -299,6 +310,242 @@ function ActiveVideo({
   )
 }
 
+function useMediaZoom({
+  width,
+  height,
+  active,
+  onDoubleTap,
+  onZoomedChange,
+  onSingleTap,
+}: {
+  width: number
+  height: number
+  active: boolean
+  onDoubleTap: () => void
+  onZoomedChange: (zoomed: boolean) => void
+  onSingleTap?: () => void
+}) {
+  const scale = useSharedValue(1)
+  const savedScale = useSharedValue(1)
+  const translateX = useSharedValue(0)
+  const translateY = useSharedValue(0)
+  const savedTranslateX = useSharedValue(0)
+  const savedTranslateY = useSharedValue(0)
+
+  const resetTransform = () => {
+    'worklet'
+    scale.value = withTiming(1)
+    savedScale.value = 1
+    translateX.value = withTiming(0)
+    translateY.value = withTiming(0)
+    savedTranslateX.value = 0
+    savedTranslateY.value = 0
+    runOnJS(onZoomedChange)(false)
+  }
+
+  useEffect(() => {
+    if (active) return
+    scale.value = 1
+    savedScale.value = 1
+    translateX.value = 0
+    translateY.value = 0
+    savedTranslateX.value = 0
+    savedTranslateY.value = 0
+    onZoomedChange(false)
+  }, [
+    active,
+    onZoomedChange,
+    savedScale,
+    savedTranslateX,
+    savedTranslateY,
+    scale,
+    translateX,
+    translateY,
+  ])
+
+  const pinch = Gesture.Pinch()
+    .onBegin(() => {
+      savedScale.value = scale.value
+      savedTranslateX.value = translateX.value
+      savedTranslateY.value = translateY.value
+      runOnJS(onZoomedChange)(true)
+    })
+    .onUpdate(event => {
+      const nextScale = clamp(savedScale.value * event.scale, MIN_SCALE, MAX_SCALE)
+      scale.value = nextScale
+      const originX = event.focalX - width / 2
+      const originY = event.focalY - height / 2
+      const nextX = savedTranslateX.value + originX * (1 - event.scale)
+      const nextY = savedTranslateY.value + originY * (1 - event.scale)
+      const maxX = (width * (nextScale - 1)) / 2
+      const maxY = (height * (nextScale - 1)) / 2
+      translateX.value = clamp(nextX, -maxX, maxX)
+      translateY.value = clamp(nextY, -maxY, maxY)
+    })
+    .onFinalize(() => {
+      if (scale.value <= MIN_SCALE) {
+        resetTransform()
+        return
+      }
+      savedScale.value = scale.value
+      savedTranslateX.value = translateX.value
+      savedTranslateY.value = translateY.value
+      runOnJS(onZoomedChange)(true)
+    })
+
+  const pan = Gesture.Pan()
+    .manualActivation(true)
+    .onTouchesMove((_event, state) => {
+      if (scale.value > MIN_SCALE) state.activate()
+      else state.fail()
+    })
+    .onBegin(() => {
+      savedTranslateX.value = translateX.value
+      savedTranslateY.value = translateY.value
+    })
+    .onUpdate(event => {
+      if (scale.value <= MIN_SCALE) return
+      const maxX = (width * (scale.value - 1)) / 2
+      const maxY = (height * (scale.value - 1)) / 2
+      translateX.value = clamp(savedTranslateX.value + event.translationX, -maxX, maxX)
+      translateY.value = clamp(savedTranslateY.value + event.translationY, -maxY, maxY)
+    })
+    .onEnd(() => {
+      savedTranslateX.value = translateX.value
+      savedTranslateY.value = translateY.value
+    })
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .maxDuration(280)
+    .onEnd(() => {
+      runOnJS(onDoubleTap)()
+    })
+
+  const singleTap = Gesture.Tap()
+    .numberOfTaps(1)
+    .maxDuration(280)
+    .onEnd(() => {
+      if (onSingleTap) runOnJS(onSingleTap)()
+    })
+
+  const taps = onSingleTap ? Gesture.Exclusive(doubleTap, singleTap) : doubleTap
+  const gesture = Gesture.Simultaneous(pinch, pan, taps)
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      {translateX: translateX.value},
+      {translateY: translateY.value},
+      {scale: scale.value},
+    ],
+  }))
+
+  return {gesture, animatedStyle}
+}
+
+function ZoomablePhoto({
+  source,
+  width,
+  height,
+  label,
+  active,
+  recyclingKey,
+  onError,
+  onDoubleTap,
+  onZoomedChange,
+}: {
+  source: {uri: string; headers: Record<string, string>}
+  width: number
+  height: number
+  label: string
+  active: boolean
+  recyclingKey: string
+  onError: () => void
+  onDoubleTap: () => void
+  onZoomedChange: (zoomed: boolean) => void
+}) {
+  const {gesture, animatedStyle} = useMediaZoom({
+    width,
+    height,
+    active,
+    onDoubleTap,
+    onZoomedChange,
+  })
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Reanimated.View style={[{width, height}, animatedStyle]}>
+        <Image
+          source={source}
+          style={{width, height}}
+          contentFit="contain"
+          transition={0}
+          recyclingKey={recyclingKey}
+          onError={onError}
+          accessibilityLabel={label}
+        />
+      </Reanimated.View>
+    </GestureDetector>
+  )
+}
+
+function ZoomableActiveVideo({
+  uri,
+  headers,
+  width,
+  height,
+  active,
+  onDoubleTap,
+  onZoomedChange,
+}: {
+  uri: string
+  headers: Record<string, string>
+  width: number
+  height: number
+  active: boolean
+  onDoubleTap: () => void
+  onZoomedChange: (zoomed: boolean) => void
+}) {
+  const player = useVideoPlayer({uri, headers}, p => {
+    p.loop = true
+  })
+  const {isPlaying} = useEvent(player, 'playingChange', {isPlaying: player.playing})
+  const togglePlayback = () => {
+    if (player.playing) player.pause()
+    else player.play()
+  }
+  const {gesture, animatedStyle} = useMediaZoom({
+    width,
+    height,
+    active,
+    onDoubleTap,
+    onZoomedChange,
+    onSingleTap: togglePlayback,
+  })
+
+  return (
+    <View style={{width, height, backgroundColor: '#000'}}>
+      <GestureDetector gesture={gesture}>
+        <Reanimated.View style={[{width, height}, animatedStyle]}>
+          <VideoView
+            style={{width, height}}
+            player={player}
+            nativeControls={false}
+            surfaceType="textureView"
+            contentFit="contain"
+            fullscreenOptions={{enable: false}}
+            playsInline
+          />
+        </Reanimated.View>
+      </GestureDetector>
+      {!isPlaying ? (
+        <View pointerEvents="none" style={styles.playOverlay}>
+          <PlayGlyph />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
 function MediaSlide({
   item,
   width,
@@ -307,6 +554,8 @@ function MediaSlide({
   media,
   label,
   fit = 'cover',
+  zoomable = false,
+  onZoomedChange,
   onPress,
   onDoubleTap,
 }: {
@@ -317,6 +566,8 @@ function MediaSlide({
   media: MediaAuth
   label: string
   fit?: 'cover' | 'contain'
+  zoomable?: boolean
+  onZoomedChange?: (zoomed: boolean) => void
   onPress?: () => void
   onDoubleTap: () => void
 }) {
@@ -359,6 +610,16 @@ function MediaSlide({
         <View style={styles.unavailable}>
           <Text style={styles.unavailableText}>{t('community_unavailable')}</Text>
         </View>
+      ) : item.kind === 'video' && active && zoomable && onZoomedChange ? (
+        <ZoomableActiveVideo
+          uri={source.uri}
+          headers={media.headers}
+          width={width}
+          height={height}
+          active={active}
+          onDoubleTap={onDoubleTap}
+          onZoomedChange={onZoomedChange}
+        />
       ) : item.kind === 'video' && active ? (
         <ActiveVideo
           uri={source.uri}
@@ -387,16 +648,30 @@ function MediaSlide({
           </View>
         </Pressable>
       ) : (
-        <Pressable accessibilityRole="image" accessibilityLabel={label} onPress={onImagePress}>
-          <Image
+        zoomable && onZoomedChange ? (
+          <ZoomablePhoto
             source={source}
-            style={{width, height}}
-            contentFit={fit}
-            transition={0}
+            width={width}
+            height={height}
+            label={label}
+            active={active}
             recyclingKey={String(item.id)}
             onError={() => setFailed(true)}
+            onDoubleTap={onDoubleTap}
+            onZoomedChange={onZoomedChange}
           />
-        </Pressable>
+        ) : (
+          <Pressable accessibilityRole="image" accessibilityLabel={label} onPress={onImagePress}>
+            <Image
+              source={source}
+              style={{width, height}}
+              contentFit={fit}
+              transition={0}
+              recyclingKey={String(item.id)}
+              onError={() => setFailed(true)}
+            />
+          </Pressable>
+        )
       )}
       {duration ? <Text style={styles.duration}>{duration}</Text> : null}
     </View>
@@ -582,6 +857,7 @@ function PostGallery({
   const burst = useRef(new Animated.Value(0)).current
   const listRef = useRef<FlatList<GalleryMedia>>(null)
   const [page, setPage] = useState(startIndex)
+  const [paging, setPaging] = useState(true)
   const frameHeight = Math.max(height - insets.top - insets.bottom - 72, 240)
 
   function liked() {
@@ -590,7 +866,7 @@ function PostGallery({
 
   return (
     <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={styles.gallery}>
+      <GestureHandlerRootView style={styles.gallery}>
         <View style={[styles.galleryBar, {paddingTop: insets.top + 8}]}>
           <Text style={styles.counterText}>
             {page + 1}/{items.length}
@@ -605,7 +881,8 @@ function PostGallery({
           data={items}
           extraData={page}
           horizontal
-          pagingEnabled
+          pagingEnabled={paging}
+          scrollEnabled={paging}
           initialScrollIndex={Math.min(startIndex, items.length - 1)}
           onScrollToIndexFailed={info => {
             listRef.current?.scrollToOffset({
@@ -632,6 +909,10 @@ function PostGallery({
                 active={index === page}
                 media={media}
                 fit="contain"
+                zoomable
+                onZoomedChange={zoomed => {
+                  if (index === page) setPaging(!zoomed)
+                }}
                 label={
                   item.kind === 'video'
                     ? t('community_play')
@@ -643,7 +924,7 @@ function PostGallery({
           )}
         />
         <HeartBurst burst={burst} style={{bottom: insets.bottom}} />
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   )
 }
@@ -913,6 +1194,7 @@ const styles = StyleSheet.create({
   moreOverlayText: {color: '#FFFFFF', fontSize: 22, fontWeight: '600'},
   gallery: {flex: 1, backgroundColor: '#000'},
   galleryBar: {
+    zIndex: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
