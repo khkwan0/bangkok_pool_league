@@ -3,7 +3,7 @@ import {View, StyleSheet, ScrollView} from 'react-native'
 import {ThemedText as Text} from '@/components/ThemedText'
 import MCI from '@expo/vector-icons/MaterialCommunityIcons'
 import {useTranslation} from 'react-i18next'
-import type {AchievementItem, PlayerAchievements} from '@/types/achievements'
+import {groupAchievements, type AchievementItem, type PlayerAchievements} from '@/types/achievements'
 
 const TIER_COLOR: Record<string, string> = {
   bronze: '#B45309',
@@ -55,7 +55,7 @@ export default function PlayerAchievementsHero({
 
   if (!data) return null
 
-  const unlocked = data.unlocked
+  const unlocked = groupAchievements(data.unlocked)
   const preview = unlocked.slice(0, 12)
 
   return (
@@ -93,11 +93,8 @@ export default function PlayerAchievementsHero({
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.medalsRow}>
-          {preview.map(item => (
-            <BadgeImage
-              key={`${item.code}:${item.count ?? 1}:${item.awardedAt ?? ''}`}
-              item={item}
-            />
+          {preview.map(group => (
+            <BadgeImage key={group.key} item={group.item} />
           ))}
           {unlocked.length > preview.length ? (
             <View style={styles.moreMedal}>

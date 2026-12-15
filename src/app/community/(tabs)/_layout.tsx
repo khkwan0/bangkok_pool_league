@@ -88,7 +88,23 @@ function DirectIcon({active}: {active: boolean}) {
   )
 }
 
-function ProfileIcon() {
+function ProfileIcon({active}: {active: boolean}) {
+  if (active) {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 12.2a3.35 3.35 0 1 0 0-6.7 3.35 3.35 0 0 0 0 6.7Z"
+          fill="#FFFFFF"
+        />
+        <Path
+          d="M5.2 19.35c.4-3.15 2.55-5.05 6.8-5.05s6.4 1.9 6.8 5.05"
+          stroke="#FFFFFF"
+          strokeWidth={1.9}
+          strokeLinecap="round"
+        />
+      </Svg>
+    )
+  }
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
       <Path
@@ -113,7 +129,8 @@ function CommunityTabBar() {
   const insets = useSafeAreaInsets()
   const isMessages = pathname?.endsWith('/messages')
   const isReels = pathname?.endsWith('/reels')
-  const isHome = !isMessages && !isReels
+  const isProfile = pathname?.endsWith('/activity')
+  const isHome = !isMessages && !isReels && !isProfile
   const bottomOffset = Math.max(insets.bottom - 18, 12)
 
   const content = (
@@ -142,32 +159,30 @@ function CommunityTabBar() {
         style={[styles.tabItem, isMessages && styles.tabItemActive]}>
         <DirectIcon active={isMessages} />
       </Pressable>
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{selected: isProfile}}
+        accessibilityLabel={t('community_activity')}
+        onPress={() => router.replace('/community/activity')}
+        style={[styles.tabItem, isProfile && styles.tabItemActive]}>
+        <ProfileIcon active={isProfile} />
+      </Pressable>
     </View>
   )
-
-  const bar =
-    Platform.OS === 'ios' ? (
-      <BlurView intensity={48} tint="dark" style={styles.tabBarOuter}>
-        {content}
-      </BlurView>
-    ) : (
-      <View style={[styles.tabBarOuter, styles.tabBarOuterAndroid]}>{content}</View>
-    )
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.tabBarWrap, {bottom: bottomOffset}]}>
-      <View style={styles.tabBarRow}>
-        {bar}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('community_activity')}
-          onPress={() => router.push('/community/activity')}
-          style={styles.profileButton}>
-          <ProfileIcon />
-        </Pressable>
-      </View>
+      {Platform.OS === 'ios' ? (
+        <BlurView intensity={48} tint="dark" style={styles.tabBarOuter}>
+          {content}
+        </BlurView>
+      ) : (
+        <View style={[styles.tabBarOuter, styles.tabBarOuterAndroid]}>
+          {content}
+        </View>
+      )}
     </View>
   )
 }
@@ -182,6 +197,7 @@ export default function CommunityLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="reels" />
       <Tabs.Screen name="messages" />
+      <Tabs.Screen name="activity" />
     </Tabs>
   )
 }
@@ -193,15 +209,9 @@ const styles = StyleSheet.create({
     right: 20,
     alignItems: 'center',
   },
-  tabBarRow: {
+  tabBarOuter: {
     width: '100%',
     maxWidth: 420,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  tabBarOuter: {
-    flex: 1,
     height: 60,
     borderRadius: 30,
     overflow: 'hidden',
@@ -227,15 +237,5 @@ const styles = StyleSheet.create({
   },
   tabItemActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  profileButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.13)',
-    backgroundColor: 'rgba(18, 21, 26, 0.96)',
   },
 })

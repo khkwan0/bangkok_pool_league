@@ -1,9 +1,15 @@
 import React from 'react'
-import {Pressable, View as RNView} from 'react-native'
+import {Modal, Pressable, ScrollView, View as RNView} from 'react-native'
 import {ThemedText as Text} from '@/components/ThemedText'
 import MCI from '@expo/vector-icons/MaterialCommunityIcons'
 import {useTranslation} from 'react-i18next'
-import type {AchievementItem, PlayerAchievements} from '@/types/achievements'
+import {
+  formatUnlockPercent,
+  groupAchievements,
+  type AchievementGroup,
+  type AchievementItem,
+  type PlayerAchievements,
+} from '@/types/achievements'
 
 const TIER_COLOR: Record<string, string> = {
   bronze: '#B45309',
@@ -23,7 +29,7 @@ function AchievementRow({
   item,
   lang,
   locked,
-  expanded,
+  times,
   onPress,
   mutedColor,
   textColor,
@@ -31,7 +37,7 @@ function AchievementRow({
   item: AchievementItem
   lang: string
   locked: boolean
-  expanded: boolean
+  times: number
   onPress: () => void
   mutedColor?: string
   textColor?: string
@@ -39,17 +45,21 @@ function AchievementRow({
   const {t} = useTranslation()
   const color = TIER_COLOR[item.tier] ?? TIER_COLOR.bronze
   const name = pickLocalized(item.name, lang)
-  const description = pickLocalized(item.description, lang)
   const icon = (item.icon ||
     (item.kind === 'trophy' ? 'trophy' : 'medal')) as React.ComponentProps<
     typeof MCI
   >['name']
   const muted = mutedColor ?? '#94A3B8'
   const text = textColor ?? undefined
+  const percent = formatUnlockPercent(
+    item.unlockedPlayers ?? 0,
+    item.playerCount ?? 0,
+  )
 
   return (
     <Pressable
       onPress={onPress}
+      accessibilityHint={t('achievements_press_details')}
       style={{
         marginBottom: 8,
         overflow: 'hidden',
@@ -83,9 +93,7 @@ function AchievementRow({
             style={text ? {color: text, fontWeight: '700'} : {fontWeight: '700'}}
             numberOfLines={1}>
             {name}
-            {item.repeatable && item.count != null && item.count >= 1
-              ? ` ×${item.count}`
-              : ''}
+            {!locked && times > 1 ? ` ×${times}` : ''}
           </Text>
           <Text
             style={{
@@ -101,26 +109,14 @@ function AchievementRow({
             {item.tier}
             {item.silly ? ` · ${t('achievement_fun')}` : ''}
           </Text>
-        </RNView>
-        <MCI
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={20}
-          color={muted}
-        />
-      </RNView>
-      {expanded ? (
-        <RNView style={{marginTop: 8, paddingLeft: 56}}>
-          <Text style={{fontSize: 13, lineHeight: 19, color: muted}}>
-            {description}
+          <Text style={{marginTop: 2, fontSize: 11, color: muted}}>
+            {t('achievements_percent', {percent})}
+            {' · '}
+            {t('achievements_press_details')}
           </Text>
-          {item.awardedAt ? (
-            <Text style={{marginTop: 4, fontSize: 11, color: muted, opacity: 0.8}}>
-              {t('achievement_earned')}{' '}
-              {new Date(item.awardedAt).toLocaleDateString()}
-            </Text>
-          ) : null}
         </RNView>
-      ) : null}
+        <MCI name="chevron-right" size={20} color={muted} />
+      </RNView>
     </Pressable>
   )
 }
@@ -139,7 +135,7 @@ export default function PlayerAchievementsList({
   showHeader?: boolean
 }) {
   const {t, i18n} = useTranslation()
-  const [expandedKey, setExpandedKey] = React.useState<string | null>(null)
+  const [selected, setSelected] = React.useState<AchievementGroup | null>(null)
   const [sortMode, setSortMode] = React.useState<'default' | 'newest'>(
     'newest',
   )
@@ -147,22 +143,16 @@ export default function PlayerAchievementsList({
 
   const unlockedSorted = React.useMemo(() => {
     if (!data) return []
-    if (sortMode !== 'newest') return data.unlocked
-    return [...data.unlocked].sort((a, b) => {
-      const aTime = a.awardedAt ? new Date(a.awardedAt).getTime() : 0
-      const bTime = b.awardedAt ? new Date(b.awardedAt).getTime() : 0
+    const groups = groupAchievements(data.unlocked)
+    if (sortMode !== 'newest') return groups
+    return [...groups].sort((a, b) => {
+      const aTime = a.awardedAts[0] ? new Date(a.awardedAts[0]).getTime() : 0
+      const bTime = b.awardedAts[0] ? new Date(b.awardedAts[0]).getTime() : 0
       return bTime - aTime
     })
   }, [data, sortMode])
 
   if (!data) return null
-
-  const rowKey = (item: AchievementItem) =>
-    `${item.code}:${item.count ?? 1}:${item.awardedAt ?? ''}`
-
-  const toggle = (key: string) => {
-    setExpandedKey(prev => (prev === key ? null : key))
-  }
 
   return (
     <RNView>
@@ -266,21 +256,18 @@ export default function PlayerAchievementsList({
               })}
             </RNView>
           </RNView>
-          {unlockedSorted.map(item => {
-            const key = rowKey(item)
-            return (
-              <AchievementRow
-                key={key}
-                item={item}
-                lang={lang}
-                locked={false}
-                expanded={expandedKey === key}
-                onPress={() => toggle(key)}
-                mutedColor={mutedColor}
-                textColor={textColor}
-              />
-            )
-          })}
+          {unlockedSorted.map(group => (
+            <AchievementRow
+              key={group.key}
+              item={group.item}
+              lang={lang}
+              locked={false}
+              times={group.awardedAts.length}
+              onPress={() => setSelected(group)}
+              mutedColor={mutedColor}
+              textColor={textColor}
+            />
+          ))}
         </>
       ) : (
         <Text
@@ -307,23 +294,106 @@ export default function PlayerAchievementsList({
             }}>
             {t('achievements_locked')}
           </Text>
-          {data.locked.map(item => {
-            const key = rowKey(item)
-            return (
-              <AchievementRow
-                key={key}
-                item={item}
-                lang={lang}
-                locked
-                expanded={expandedKey === key}
-                onPress={() => toggle(key)}
-                mutedColor={mutedColor}
-                textColor={textColor}
-              />
-            )
-          })}
+          {data.locked.map(item => (
+            <AchievementRow
+              key={item.code}
+              item={item}
+              lang={lang}
+              locked
+              times={0}
+              onPress={() =>
+                setSelected({key: item.code, item, awardedAts: []})
+              }
+              mutedColor={mutedColor}
+              textColor={textColor}
+            />
+          ))}
         </>
       ) : null}
+
+      <Modal
+        visible={!!selected}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelected(null)}>
+        <Pressable
+          onPress={() => setSelected(null)}
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            backgroundColor: 'rgba(2,6,23,0.72)',
+            padding: 20,
+          }}>
+          <Pressable
+            onPress={() => {}}
+            style={{
+              maxHeight: '80%',
+              borderRadius: 16,
+              backgroundColor: '#0F172A',
+              padding: 18,
+            }}>
+            {selected ? (
+              <ScrollView>
+                <Text style={{color: '#F8FAFC', fontSize: 18, fontWeight: '700'}}>
+                  {pickLocalized(selected.item.name, lang)}
+                  {selected.awardedAts.length > 1
+                    ? ` ×${selected.awardedAts.length}`
+                    : ''}
+                </Text>
+                <Text style={{marginTop: 6, color: '#CBD5E1', fontSize: 14}}>
+                  {pickLocalized(selected.item.description, lang)}
+                </Text>
+                <Text style={{marginTop: 10, color: '#F8FAFC', fontWeight: '700'}}>
+                  {t('achievements_percent', {
+                    percent: formatUnlockPercent(
+                      selected.item.unlockedPlayers ?? 0,
+                      selected.item.playerCount ?? 0,
+                    ),
+                  })}
+                </Text>
+                {selected.awardedAts.length > 0 ? (
+                  <RNView style={{marginTop: 14}}>
+                    <Text
+                      style={{
+                        color: '#94A3B8',
+                        fontSize: 11,
+                        fontWeight: '700',
+                        letterSpacing: 0.6,
+                        textTransform: 'uppercase',
+                      }}>
+                      {t('achievements_earned_on')}
+                    </Text>
+                    {selected.awardedAts.map((iso, index) => (
+                      <Text
+                        key={`${iso}:${index}`}
+                        style={{marginTop: 6, color: '#E2E8F0', fontSize: 14}}>
+                        {new Date(iso).toLocaleString()}
+                      </Text>
+                    ))}
+                  </RNView>
+                ) : (
+                  <Text style={{marginTop: 14, color: '#94A3B8'}}>
+                    {t('achievements_locked')}
+                  </Text>
+                )}
+                <Pressable
+                  onPress={() => setSelected(null)}
+                  style={{
+                    marginTop: 18,
+                    borderRadius: 10,
+                    backgroundColor: '#F8FAFC',
+                    paddingVertical: 10,
+                    alignItems: 'center',
+                  }}>
+                  <Text style={{color: '#0F172A', fontWeight: '700'}}>
+                    {t('close')}
+                  </Text>
+                </Pressable>
+              </ScrollView>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </RNView>
   )
 }

@@ -14,9 +14,11 @@ When a task changed product code, persist one release note before the final repl
 
 ## When to write one
 
-Write a note when a player or admin can notice the change: a feature, a bug fix, or a behavior change in the app, website, or API.
+Write a note when a player can see the change in the app or on the public website: a feature, a bug fix, or a behavior change.
 
-Skip it when the task was only a question, a review, a plan, or a change with no user-visible effect (comments, formatting, tests only, or a refactor with the same behavior). If you skip it, say why in one sentence in the final reply.
+Skip admin-only changes. Players do not see admin pages, admin menus, admin tools, or internal APIs, so those are not release notes. Also skip a question, a review, a plan, or a change with no player-visible effect (comments, formatting, tests only, or a refactor with the same behavior). If you skip it, say why in one sentence in the final reply.
+
+If a change mixes something players can see with something only admins can see, write the note about the player-visible part only.
 
 ## How
 

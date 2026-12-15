@@ -3,7 +3,6 @@ import {useLeagueContext} from '@/context/LeagueContext'
 import {useNetwork} from '@/hooks/useNetwork'
 import config from '@/config'
 import {parseGalleryPage} from '@/lib/communityGallery'
-import {Ionicons} from '@expo/vector-icons'
 import {Image} from 'expo-image'
 import {useRouter} from 'expo-router'
 import {useCallback, useEffect, useState} from 'react'
@@ -86,14 +85,6 @@ export default function CommunityActivityScreen() {
   return (
     <View style={[styles.screen, {backgroundColor: palette.screen, paddingTop: insets.top}]}>
       <View style={styles.bar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          hitSlop={8}
-          onPress={() => router.back()}
-          style={styles.back}>
-          <Ionicons name="chevron-back" size={26} color={palette.text} />
-        </Pressable>
         <Text style={[styles.title, {color: palette.text}]}>{t('community_activity')}</Text>
       </View>
 
@@ -164,12 +155,10 @@ const styles = StyleSheet.create({
   screen: {flex: 1},
   bar: {
     height: 48,
-    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
-  back: {width: 40, height: 40, alignItems: 'center', justifyContent: 'center'},
-  title: {fontSize: 17, fontWeight: '600', marginLeft: 4},
+  title: {fontSize: 17, fontWeight: '600'},
   body: {paddingTop: 28, paddingHorizontal: 24},
   identity: {flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28},
   avatar: {width: 72, height: 72, borderRadius: 36},

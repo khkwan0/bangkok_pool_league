@@ -15,7 +15,6 @@ export default function CommunityLayout() {
       <Stack screenOptions={{contentStyle}}>
         <Stack.Screen name="(tabs)" options={{headerShown: false}} />
         <Stack.Screen name="create" options={{headerShown: false}} />
-        <Stack.Screen name="activity" options={{headerShown: false}} />
         <Stack.Screen
           name="c/[conversationId]"
           options={{

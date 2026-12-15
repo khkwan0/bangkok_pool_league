@@ -9,9 +9,12 @@ import {
 import {ThemedText as Text} from '@/components/ThemedText'
 import MCI from '@expo/vector-icons/MaterialCommunityIcons'
 import {useTranslation} from 'react-i18next'
-import type {
-  AchievementItem,
-  PlayerAchievements,
+import {
+  formatUnlockPercent,
+  groupAchievements,
+  type AchievementGroup,
+  type AchievementItem,
+  type PlayerAchievements,
 } from '@/types/achievements'
 
 const TIER_COLOR: Record<string, string> = {
@@ -32,23 +35,31 @@ function AchievementTile({
   item,
   lang,
   locked = false,
+  times = 1,
   onPress,
 }: {
   item: AchievementItem
   lang: string
   locked?: boolean
+  times?: number
   onPress?: () => void
 }) {
+  const {t} = useTranslation()
   const color = TIER_COLOR[item.tier] ?? TIER_COLOR.bronze
   const name = pickLocalized(item.name, lang)
   const icon = (item.icon ||
     (item.kind === 'trophy' ? 'trophy' : 'medal')) as React.ComponentProps<
     typeof MCI
   >['name']
+  const percent = formatUnlockPercent(
+    item.unlockedPlayers ?? 0,
+    item.playerCount ?? 0,
+  )
 
   return (
     <Pressable
       onPress={onPress}
+      accessibilityHint={t('achievements_press_details')}
       style={({pressed}) => [
         styles.tile,
         {borderColor: `${color}55`, backgroundColor: `${color}14`},
@@ -62,14 +73,16 @@ function AchievementTile({
       />
       <Text style={[styles.tileName, {color: locked ? '#64748B' : '#E2E8F0'}]} numberOfLines={2}>
         {name}
-        {item.repeatable && item.count != null && item.count >= 1
-          ? ` ×${item.count}`
-          : ''}
+        {!locked && times > 1 ? ` ×${times}` : ''}
       </Text>
       <Text style={styles.tileKind}>
         {item.kind === 'trophy' ? '🏆' : '🎖️'}
         {item.silly ? ' · 😄' : ''}
       </Text>
+      <Text style={styles.tilePercent}>
+        {t('achievements_percent', {percent})}
+      </Text>
+      <Text style={styles.tileHint}>{t('achievements_press_details')}</Text>
     </Pressable>
   )
 }
@@ -80,12 +93,12 @@ export default function PlayerAchievementsCard({
   data: PlayerAchievements | null
 }) {
   const {t, i18n} = useTranslation()
-  const [selected, setSelected] = React.useState<AchievementItem | null>(null)
+  const [selected, setSelected] = React.useState<AchievementGroup | null>(null)
   const lang = i18n.language || 'en'
 
   if (!data || data.counts.available === 0) return null
 
-  const unlocked = data.unlocked
+  const unlocked = groupAchievements(data.unlocked)
   const lockedPreview = data.locked.slice(0, 4)
 
   return (
@@ -105,12 +118,13 @@ export default function PlayerAchievementsCard({
         <Text style={styles.empty}>{t('achievements_empty')}</Text>
       ) : (
         <View style={styles.grid}>
-          {unlocked.map(item => (
+          {unlocked.map(group => (
             <AchievementTile
-              key={`${item.code}:${item.count ?? 1}:${item.awardedAt ?? ''}`}
-              item={item}
+              key={group.key}
+              item={group.item}
               lang={lang}
-              onPress={() => setSelected(item)}
+              times={group.awardedAts.length}
+              onPress={() => setSelected(group)}
             />
           ))}
         </View>
@@ -126,7 +140,9 @@ export default function PlayerAchievementsCard({
                 item={item}
                 lang={lang}
                 locked
-                onPress={() => setSelected(item)}
+                onPress={() =>
+                  setSelected({key: item.code, item, awardedAts: []})
+                }
               />
             ))}
           </View>
@@ -145,35 +161,53 @@ export default function PlayerAchievementsCard({
                 <View style={styles.modalIconWrap}>
                   <MCI
                     name={
-                      (selected.icon || 'trophy') as React.ComponentProps<
+                      (selected.item.icon || 'trophy') as React.ComponentProps<
                         typeof MCI
                       >['name']
                     }
                     size={36}
-                    color={TIER_COLOR[selected.tier] ?? '#EAB308'}
+                    color={TIER_COLOR[selected.item.tier] ?? '#EAB308'}
                   />
                 </View>
                 <Text style={styles.modalTitle}>
-                  {pickLocalized(selected.name, lang)}
-                  {selected.repeatable &&
-                  selected.count != null &&
-                  selected.count >= 1
-                    ? ` ×${selected.count}`
+                  {pickLocalized(selected.item.name, lang)}
+                  {selected.awardedAts.length > 1
+                    ? ` ×${selected.awardedAts.length}`
                     : ''}
                 </Text>
                 <Text style={styles.modalDesc}>
-                  {pickLocalized(selected.description, lang)}
+                  {pickLocalized(selected.item.description, lang)}
                 </Text>
                 <Text style={styles.modalMeta}>
-                  {selected.kind === 'trophy'
+                  {selected.item.kind === 'trophy'
                     ? t('achievement_trophy')
                     : t('achievement_badge')}
                   {' · '}
-                  {selected.tier}
-                  {selected.awardedAt
-                    ? ` · ${new Date(selected.awardedAt).toLocaleDateString()}`
-                    : ` · ${t('achievements_locked')}`}
+                  {selected.item.tier}
+                  {' · '}
+                  {t('achievements_percent', {
+                    percent: formatUnlockPercent(
+                      selected.item.unlockedPlayers ?? 0,
+                      selected.item.playerCount ?? 0,
+                    ),
+                  })}
                 </Text>
+                {selected.awardedAts.length > 0 ? (
+                  <>
+                    <Text style={[styles.modalMeta, {marginTop: 12}]}>
+                      {t('achievements_earned_on')}
+                    </Text>
+                    {selected.awardedAts.map((iso, index) => (
+                      <Text key={`${iso}:${index}`} style={styles.modalMeta}>
+                        {new Date(iso).toLocaleString()}
+                      </Text>
+                    ))}
+                  </>
+                ) : (
+                  <Text style={styles.modalMeta}>
+                    {t('achievements_locked')}
+                  </Text>
+                )}
               </ScrollView>
             ) : null}
           </Pressable>
@@ -238,6 +272,8 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   tileKind: {fontSize: 10, color: '#64748B'},
+  tilePercent: {fontSize: 10, color: '#E2E8F0', fontWeight: '700', textAlign: 'center'},
+  tileHint: {fontSize: 9, color: '#93C5FD', textAlign: 'center'},
   lockedLabel: {
     marginTop: 12,
     marginBottom: 6,
