@@ -224,7 +224,7 @@ export function SettingsRootList({showPaneTitle = false}: Props) {
       <View className="flex-1">
         {showPaneTitle ? (
           <View className="mb-3 flex-row items-center justify-between gap-3">
-            <Text className="flex-1 text-2xl font-bold">{t('settings')}</Text>
+            <Text className="flex-1 text-2xl font-bold">{t('menu')}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('close')}

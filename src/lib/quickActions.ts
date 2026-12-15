@@ -139,7 +139,7 @@ export const QUICK_ACTION_DEFS: Record<QuickActionId, QuickActionDef> = {
   },
   settings: {
     id: 'settings',
-    labelKey: 'settings',
+    labelKey: 'menu',
     icon: 'cog',
     iconColor: '#0a7ea4',
     iconBackground: 'rgba(10, 126, 164, 0.12)',
@@ -280,7 +280,7 @@ export function resolveFabQuickActions(
 }
 
 /**
- * Actions offered in Settings → Preferences → Quick actions.
+ * Actions offered in Menu → Preferences → Quick actions.
  * Betting is hidden from the catalog; Admin only for league admins.
  */
 export function getPreferenceQuickActionIds(

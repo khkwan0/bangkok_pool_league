@@ -25,7 +25,7 @@ export const SettingsButton = () => {
         ? t('settings_pending_merge_requests')
         : hasSupport
           ? t('settings_unread_support')
-          : t('settings')
+          : t('menu')
 
   return (
     <Pressable

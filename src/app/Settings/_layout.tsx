@@ -100,7 +100,7 @@ export default function SettingsLayout() {
         // When split, the outer wrapper already applies Duo rail insets.
         contentStyle: isSplit ? undefined : contentStyle,
       }}>
-      <Stack.Screen name="index" options={{title: t('settings')}} />
+      <Stack.Screen name="index" options={{title: t('menu')}} />
     </Stack>
   )
 

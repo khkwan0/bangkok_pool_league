@@ -4,7 +4,7 @@
  */
 export function settingsHeaderTitleKey(pathname: string): string {
   const path = pathname.replace(/\/$/, '') || '/Settings'
-  if (path === '/Settings') return 'settings'
+  if (path === '/Settings') return 'menu'
 
   const rules: Array<[string, string]> = [
     ['/Settings/Forums', 'forums'],
@@ -41,5 +41,5 @@ export function settingsHeaderTitleKey(pathname: string): string {
       return key
     }
   }
-  return 'settings'
+  return 'menu'
 }

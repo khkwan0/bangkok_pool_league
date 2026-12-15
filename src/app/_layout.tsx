@@ -410,7 +410,7 @@ function RootLayout() {
                       name="Settings"
                       options={{
                         headerShown: Platform.OS === 'ios',
-                        title: t('settings'),
+                        title: t('menu'),
                         headerBackTitle: t('back'),
                       }}
                     />

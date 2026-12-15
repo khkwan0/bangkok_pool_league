@@ -13,7 +13,7 @@ export default function Settings() {
 
   useEffect(() => {
     navigation.setOptions({
-      title: t('settings'),
+      title: t('menu'),
       // iOS: root stack owns the header (Stack-in-Stack). Android: this stack.
       // Split: master list is in the left pane; index is the empty detail.
       headerShown: Platform.OS !== 'ios' && !isSplit,

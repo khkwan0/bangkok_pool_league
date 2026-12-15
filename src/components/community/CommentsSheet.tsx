@@ -16,7 +16,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -24,13 +24,21 @@ import {
   Text,
   TextInput,
   View,
+  type KeyboardEvent,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+
+const SEND_COLOR = '#0A84FF'
 
 function profileUri(pic: string | null | undefined): string | null {
   if (!pic) return null
   if (pic.startsWith('http')) return pic
   return config.profileUrl + pic
+}
+
+function keyboardHeight(event: KeyboardEvent): number {
+  const height = event.endCoordinates.height
+  return Number.isFinite(height) ? Math.max(0, height) : 0
 }
 
 export function CommentsSheet({
@@ -51,12 +59,14 @@ export function CommentsSheet({
   const getRef = useRef(Get)
   getRef.current = Get
   const listRef = useRef<FlatList<GalleryComment>>(null)
+  const keyboardInsetRef = useRef(0)
   const [comments, setComments] = useState<GalleryComment[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(false)
+  const [keyboardInset, setKeyboardInset] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -81,6 +91,34 @@ export function CommentsSheet({
       cancelled = true
     }
   }, [post.batchId])
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const frameEvent = Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : null
+
+    const apply = (event: KeyboardEvent) => {
+      // Page sheets and Android modals do not shrink for the keyboard, so
+      // KeyboardAvoidingView leaves the field underneath it.
+      const next = keyboardHeight(event)
+      const opening = next > keyboardInsetRef.current + 1
+      keyboardInsetRef.current = next
+      setKeyboardInset(next)
+      if (!opening) return
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}))
+    }
+    const showSub = Keyboard.addListener(showEvent, apply)
+    const frameSub = frameEvent ? Keyboard.addListener(frameEvent, apply) : null
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      keyboardInsetRef.current = 0
+      setKeyboardInset(0)
+    })
+    return () => {
+      showSub.remove()
+      frameSub?.remove()
+      hideSub.remove()
+    }
+  }, [])
 
   async function send() {
     const text = draft.trim()
@@ -125,15 +163,22 @@ export function CommentsSheet({
     }))
   }
 
+  const atLimit = draft.length >= GALLERY_COMMENT_MAX
+  const canSend = draft.trim().length > 0 && !sending
+  const fieldColor = palette.dark ? '#1C1C1C' : '#F3F3F3'
+  const composerPad = keyboardInset > 0 ? 10 : Math.max(insets.bottom, 12)
+
   return (
     <Modal
       visible
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={[styles.sheet, {backgroundColor: palette.screen}]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View
+        style={[
+          styles.sheet,
+          {backgroundColor: palette.screen, paddingBottom: keyboardInset},
+        ]}>
         <View style={[styles.header, {borderBottomColor: palette.hairline}]}>
           <View style={styles.headerSide} />
           <Text style={[styles.title, {color: palette.text}]}>{t('community_comments')}</Text>
@@ -146,13 +191,17 @@ export function CommentsSheet({
           </Pressable>
         </View>
         {loading ? (
-          <ActivityIndicator style={styles.loader} color={palette.text} />
+          <View style={styles.loader}>
+            <ActivityIndicator color={palette.text} />
+          </View>
         ) : (
           <FlatList
             ref={listRef}
+            style={styles.listFlex}
             data={comments}
             keyExtractor={item => String(item.id)}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             contentContainerStyle={comments.length === 0 ? styles.emptyList : styles.list}
             ListEmptyComponent={
               <Text style={[styles.empty, {color: palette.secondary}]}>
@@ -201,44 +250,55 @@ export function CommentsSheet({
             styles.composer,
             {
               borderTopColor: palette.hairline,
-              paddingBottom: Math.max(insets.bottom, 12),
+              backgroundColor: palette.screen,
+              paddingBottom: composerPad,
             },
           ]}>
           {sendError ? (
             <Text style={[styles.sendError, {color: palette.heart}]}>{t('community_comment_error')}</Text>
           ) : null}
           {userId ? (
-            <View style={styles.composerRow}>
-              <TextInput
-                value={draft}
-                onChangeText={value => {
-                  setDraft(value.slice(0, GALLERY_COMMENT_MAX))
-                  if (sendError) setSendError(false)
-                }}
-                placeholder={t('community_add_comment')}
-                placeholderTextColor={palette.secondary}
-                style={[styles.input, {color: palette.text}]}
-                multiline
-                maxLength={GALLERY_COMMENT_MAX}
-                editable={!sending}
-              />
-              {sending ? (
-                <ActivityIndicator color={palette.text} />
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={draft.trim().length === 0}
-                  onPress={() => void send()}
-                  hitSlop={8}>
-                  <Text
-                    style={[
-                      styles.send,
-                      {color: draft.trim().length > 0 ? palette.text : palette.secondary},
-                    ]}>
-                    {t('send')}
-                  </Text>
-                </Pressable>
-              )}
+            <View style={styles.composerBody}>
+              <View style={styles.composerRow}>
+                <TextInput
+                  value={draft}
+                  onChangeText={value => {
+                    setDraft(value.slice(0, GALLERY_COMMENT_MAX))
+                    if (sendError) setSendError(false)
+                  }}
+                  onFocus={() => {
+                    requestAnimationFrame(() => listRef.current?.scrollToEnd({animated: true}))
+                  }}
+                  placeholder={t('community_add_comment')}
+                  placeholderTextColor={palette.secondary}
+                  style={[styles.input, {color: palette.text, backgroundColor: fieldColor}]}
+                  multiline
+                  maxLength={GALLERY_COMMENT_MAX}
+                  editable={!sending}
+                  textAlignVertical="top"
+                  scrollEnabled
+                />
+                {sending ? (
+                  <ActivityIndicator color={palette.text} style={styles.sendSpinner} />
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{disabled: !canSend}}
+                    disabled={!canSend}
+                    onPress={() => void send()}
+                    hitSlop={8}
+                    style={({pressed}) => [styles.sendHit, {opacity: pressed && canSend ? 0.6 : 1}]}>
+                    <Text style={[styles.send, {color: canSend ? SEND_COLOR : palette.secondary}]}>
+                      {t('send')}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+              <Text
+                style={[styles.count, {color: atLimit ? palette.heart : palette.secondary}]}
+                accessibilityLiveRegion="polite">
+                {`${draft.length} / ${GALLERY_COMMENT_MAX}`}
+              </Text>
             </View>
           ) : (
             <Pressable
@@ -246,12 +306,13 @@ export function CommentsSheet({
               onPress={() => {
                 onClose()
                 router.push('/Auth')
-              }}>
+              }}
+              style={[styles.signInHit, {backgroundColor: fieldColor}]}>
               <Text style={[styles.signIn, {color: palette.text}]}>{t('community_sign_in_action')}</Text>
             </Pressable>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   )
 }
@@ -269,7 +330,8 @@ const styles = StyleSheet.create({
   headerSide: {width: 72, alignItems: 'flex-end'},
   title: {flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '600'},
   close: {fontSize: 16},
-  loader: {marginTop: 32},
+  loader: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  listFlex: {flex: 1},
   list: {paddingVertical: 12, paddingHorizontal: 16},
   emptyList: {flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
   empty: {fontSize: 15, textAlign: 'center'},
@@ -288,12 +350,27 @@ const styles = StyleSheet.create({
   delete: {fontSize: 12, marginTop: 2},
   composer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
-  composerRow: {flexDirection: 'row', alignItems: 'flex-end', gap: 12},
-  input: {flex: 1, fontSize: 16, maxHeight: 96, paddingVertical: 8},
-  send: {fontSize: 16, fontWeight: '600', paddingVertical: 8},
-  sendError: {fontSize: 13, marginBottom: 4},
-  signIn: {fontSize: 15, fontWeight: '600', paddingVertical: 12},
+  composerBody: {gap: 6},
+  composerRow: {flexDirection: 'row', alignItems: 'flex-end', gap: 8},
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
+    fontSize: 16,
+    lineHeight: 21,
+  },
+  count: {fontSize: 12, fontVariant: ['tabular-nums'], paddingLeft: 14},
+  sendHit: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 6},
+  sendSpinner: {minHeight: 44, minWidth: 44},
+  send: {fontSize: 16, fontWeight: '600'},
+  sendError: {fontSize: 13, marginBottom: 8, paddingHorizontal: 4},
+  signInHit: {borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12},
+  signIn: {fontSize: 15, fontWeight: '600', textAlign: 'center'},
 })

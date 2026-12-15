@@ -7,7 +7,7 @@ import {AppState, Platform, useColorScheme} from 'react-native'
 
 /**
  * Applies the user's Android system navigation bar preference (visible by
- * default; optionally hidden from Settings → Preferences → Interface) and keeps
+ * default; optionally hidden from Menu → Preferences → Interface) and keeps
  * residual chrome aligned with app light/dark themes when a hidden bar briefly
  * reappears (e.g. after a bottom-edge swipe).
  *
