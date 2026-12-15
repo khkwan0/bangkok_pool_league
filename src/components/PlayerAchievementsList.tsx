@@ -103,6 +103,11 @@ function AchievementRow({
             {!locked && times > 1 ? ` ×${times}` : ''}
           </Text>
           <Text
+            style={{marginTop: 2, fontSize: 12, lineHeight: 16, color: muted}}
+            numberOfLines={3}>
+            {pickLocalized(item.description, lang)}
+          </Text>
+          <Text
             style={{
               marginTop: 2,
               fontSize: 11,

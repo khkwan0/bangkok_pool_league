@@ -81,6 +81,9 @@ function AchievementTile({
         {name}
         {multiple ? ` ×${times}` : ''}
       </Text>
+      <Text style={styles.tileKind} numberOfLines={3}>
+        {pickLocalized(item.description, lang)}
+      </Text>
       <Text style={styles.tileKind}>
         {item.kind === 'trophy' ? '🏆' : '🎖️'}
         {item.silly ? ' · 😄' : ''}
