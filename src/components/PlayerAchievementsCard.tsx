@@ -36,12 +36,14 @@ function AchievementTile({
   lang,
   locked = false,
   times = 1,
+  awardedAt,
   onPress,
 }: {
   item: AchievementItem
   lang: string
   locked?: boolean
   times?: number
+  awardedAt?: string | null
   onPress?: () => void
 }) {
   const {t} = useTranslation()
@@ -55,16 +57,20 @@ function AchievementTile({
     item.unlockedPlayers ?? 0,
     item.playerCount ?? 0,
   )
+  const multiple = !locked && times > 1
+  const singleDate =
+    !locked && times === 1 && awardedAt
+      ? new Date(awardedAt).toLocaleDateString()
+      : null
 
   return (
     <Pressable
-      onPress={onPress}
-      accessibilityHint={t('achievements_press_details')}
+      onPress={multiple ? onPress : undefined}
       style={({pressed}) => [
         styles.tile,
         {borderColor: `${color}55`, backgroundColor: `${color}14`},
         locked && styles.tileLocked,
-        pressed && {opacity: 0.85},
+        pressed && multiple && {opacity: 0.85},
       ]}>
       <MCI
         name={locked ? 'lock-outline' : icon}
@@ -73,16 +79,17 @@ function AchievementTile({
       />
       <Text style={[styles.tileName, {color: locked ? '#64748B' : '#E2E8F0'}]} numberOfLines={2}>
         {name}
-        {!locked && times > 1 ? ` ×${times}` : ''}
+        {multiple ? ` ×${times}` : ''}
       </Text>
       <Text style={styles.tileKind}>
         {item.kind === 'trophy' ? '🏆' : '🎖️'}
         {item.silly ? ' · 😄' : ''}
       </Text>
+      {singleDate ? <Text style={styles.tileKind}>{singleDate}</Text> : null}
       <Text style={styles.tilePercent}>
         {t('achievements_percent', {percent})}
       </Text>
-      <Text style={styles.tileHint}>{t('achievements_press_details')}</Text>
+      {multiple ? <Text style={styles.tileHint}>{'>'}</Text> : null}
     </Pressable>
   )
 }
@@ -124,6 +131,7 @@ export default function PlayerAchievementsCard({
               item={group.item}
               lang={lang}
               times={group.awardedAts.length}
+              awardedAt={group.awardedAts[0] ?? null}
               onPress={() => setSelected(group)}
             />
           ))}
@@ -140,9 +148,6 @@ export default function PlayerAchievementsCard({
                 item={item}
                 lang={lang}
                 locked
-                onPress={() =>
-                  setSelected({key: item.code, item, awardedAts: []})
-                }
               />
             ))}
           </View>
@@ -184,13 +189,6 @@ export default function PlayerAchievementsCard({
                     : t('achievement_badge')}
                   {' · '}
                   {selected.item.tier}
-                  {' · '}
-                  {t('achievements_percent', {
-                    percent: formatUnlockPercent(
-                      selected.item.unlockedPlayers ?? 0,
-                      selected.item.playerCount ?? 0,
-                    ),
-                  })}
                 </Text>
                 {selected.awardedAts.length > 0 ? (
                   <>
@@ -199,7 +197,7 @@ export default function PlayerAchievementsCard({
                     </Text>
                     {selected.awardedAts.map((iso, index) => (
                       <Text key={`${iso}:${index}`} style={styles.modalMeta}>
-                        {new Date(iso).toLocaleString()}
+                        {new Date(iso).toLocaleDateString()}
                       </Text>
                     ))}
                   </>

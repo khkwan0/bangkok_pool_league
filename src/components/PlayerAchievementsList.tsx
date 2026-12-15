@@ -30,6 +30,7 @@ function AchievementRow({
   lang,
   locked,
   times,
+  awardedAt,
   onPress,
   mutedColor,
   textColor,
@@ -38,6 +39,7 @@ function AchievementRow({
   lang: string
   locked: boolean
   times: number
+  awardedAt?: string | null
   onPress: () => void
   mutedColor?: string
   textColor?: string
@@ -55,11 +57,16 @@ function AchievementRow({
     item.unlockedPlayers ?? 0,
     item.playerCount ?? 0,
   )
+  const multiple = !locked && times > 1
+  const singleDate =
+    !locked && times === 1 && awardedAt
+      ? new Date(awardedAt).toLocaleDateString()
+      : null
+  const Wrapper = multiple ? Pressable : RNView
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityHint={t('achievements_press_details')}
+    <Wrapper
+      onPress={multiple ? onPress : undefined}
       style={{
         marginBottom: 8,
         overflow: 'hidden',
@@ -109,15 +116,18 @@ function AchievementRow({
             {item.tier}
             {item.silly ? ` · ${t('achievement_fun')}` : ''}
           </Text>
+          {singleDate ? (
+            <Text style={{marginTop: 2, fontSize: 11, color: muted}}>
+              {singleDate}
+            </Text>
+          ) : null}
           <Text style={{marginTop: 2, fontSize: 11, color: muted}}>
             {t('achievements_percent', {percent})}
-            {' · '}
-            {t('achievements_press_details')}
           </Text>
         </RNView>
-        <MCI name="chevron-right" size={20} color={muted} />
+        {multiple ? <MCI name="chevron-right" size={20} color={muted} /> : null}
       </RNView>
-    </Pressable>
+    </Wrapper>
   )
 }
 
@@ -263,6 +273,7 @@ export default function PlayerAchievementsList({
               lang={lang}
               locked={false}
               times={group.awardedAts.length}
+              awardedAt={group.awardedAts[0] ?? null}
               onPress={() => setSelected(group)}
               mutedColor={mutedColor}
               textColor={textColor}
@@ -343,14 +354,6 @@ export default function PlayerAchievementsList({
                 <Text style={{marginTop: 6, color: '#CBD5E1', fontSize: 14}}>
                   {pickLocalized(selected.item.description, lang)}
                 </Text>
-                <Text style={{marginTop: 10, color: '#F8FAFC', fontWeight: '700'}}>
-                  {t('achievements_percent', {
-                    percent: formatUnlockPercent(
-                      selected.item.unlockedPlayers ?? 0,
-                      selected.item.playerCount ?? 0,
-                    ),
-                  })}
-                </Text>
                 {selected.awardedAts.length > 0 ? (
                   <RNView style={{marginTop: 14}}>
                     <Text
@@ -367,7 +370,7 @@ export default function PlayerAchievementsList({
                       <Text
                         key={`${iso}:${index}`}
                         style={{marginTop: 6, color: '#E2E8F0', fontSize: 14}}>
-                        {new Date(iso).toLocaleString()}
+                        {new Date(iso).toLocaleDateString()}
                       </Text>
                     ))}
                   </RNView>
