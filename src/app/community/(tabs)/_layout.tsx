@@ -2,6 +2,7 @@ import {BlurView} from 'expo-blur'
 import {Tabs, usePathname, useRouter} from 'expo-router'
 import {Platform, Pressable, StyleSheet, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {useTranslation} from 'react-i18next'
 import Svg, {Path, Rect} from 'react-native-svg'
 
 function HomeIcon({active}: {active: boolean}) {
@@ -87,7 +88,26 @@ function DirectIcon({active}: {active: boolean}) {
   )
 }
 
+function ProfileIcon() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 12.2a3.35 3.35 0 1 0 0-6.7 3.35 3.35 0 0 0 0 6.7Z"
+        stroke="#FFFFFF"
+        strokeWidth={1.9}
+      />
+      <Path
+        d="M5.2 19.1a6.9 6.9 0 0 1 13.6 0"
+        stroke="#FFFFFF"
+        strokeWidth={1.9}
+        strokeLinecap="round"
+      />
+    </Svg>
+  )
+}
+
 function CommunityTabBar() {
+  const {t} = useTranslation()
   const router = useRouter()
   const pathname = usePathname()
   const insets = useSafeAreaInsets()
@@ -125,19 +145,29 @@ function CommunityTabBar() {
     </View>
   )
 
+  const bar =
+    Platform.OS === 'ios' ? (
+      <BlurView intensity={48} tint="dark" style={styles.tabBarOuter}>
+        {content}
+      </BlurView>
+    ) : (
+      <View style={[styles.tabBarOuter, styles.tabBarOuterAndroid]}>{content}</View>
+    )
+
   return (
     <View
       pointerEvents="box-none"
       style={[styles.tabBarWrap, {bottom: bottomOffset}]}>
-      {Platform.OS === 'ios' ? (
-        <BlurView intensity={48} tint="dark" style={styles.tabBarOuter}>
-          {content}
-        </BlurView>
-      ) : (
-        <View style={[styles.tabBarOuter, styles.tabBarOuterAndroid]}>
-          {content}
-        </View>
-      )}
+      <View style={styles.tabBarRow}>
+        {bar}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('community_activity')}
+          onPress={() => router.push('/community/activity')}
+          style={styles.profileButton}>
+          <ProfileIcon />
+        </Pressable>
+      </View>
     </View>
   )
 }
@@ -163,9 +193,15 @@ const styles = StyleSheet.create({
     right: 20,
     alignItems: 'center',
   },
-  tabBarOuter: {
+  tabBarRow: {
     width: '100%',
     maxWidth: 420,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  tabBarOuter: {
+    flex: 1,
     height: 60,
     borderRadius: 30,
     overflow: 'hidden',
@@ -191,5 +227,15 @@ const styles = StyleSheet.create({
   },
   tabItemActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  profileButton: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.13)',
+    backgroundColor: 'rgba(18, 21, 26, 0.96)',
   },
 })
