@@ -122,7 +122,10 @@ function AchievementRow({
             </Text>
           ) : null}
           <Text style={{marginTop: 2, fontSize: 11, color: muted}}>
-            {t('achievements_percent', {percent})}
+            {t('achievements_percent', {
+              percent,
+              interpolation: {escapeValue: false},
+            })}
           </Text>
         </RNView>
         {multiple ? <MCI name="chevron-right" size={20} color={muted} /> : null}

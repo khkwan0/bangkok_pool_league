@@ -87,7 +87,10 @@ function AchievementTile({
       </Text>
       {singleDate ? <Text style={styles.tileKind}>{singleDate}</Text> : null}
       <Text style={styles.tilePercent}>
-        {t('achievements_percent', {percent})}
+        {t('achievements_percent', {
+          percent,
+          interpolation: {escapeValue: false},
+        })}
       </Text>
       {multiple ? <Text style={styles.tileHint}>{'>'}</Text> : null}
     </Pressable>
