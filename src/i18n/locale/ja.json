@@ -506,6 +506,7 @@
   "achievements_percent": "選手の{percent}%が達成",
   "achievements_earned_on": "獲得日",
   "achievements_sort_newest": "新しい順",
+  "achievements_sort_rarest": "希少",
   "achievements_progress": "バッジ {badges} · トロフィー {trophies}",
   "achievements_hero_count": "{count}/{available} 獲得",
   "achievements_empty_short": "実績はまだありません",

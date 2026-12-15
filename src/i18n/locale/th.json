@@ -541,6 +541,7 @@
   "achievements_percent": "ผู้เล่น {percent}% ทำสำเร็จ",
   "achievements_earned_on": "วันที่ได้รับ",
   "achievements_sort_newest": "ล่าสุด",
+  "achievements_sort_rarest": "หายาก",
   "achievements_progress": "เหรียญ {badges} · ถ้วย {trophies}",
   "achievements_hero_count": "ได้รับ {count}/{available}",
   "achievements_empty_short": "ยังไม่มีรางวัล",

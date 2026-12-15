@@ -506,6 +506,7 @@
   "achievements_percent": "{percent}% of players achieved",
   "achievements_earned_on": "Earned on",
   "achievements_sort_newest": "Newest",
+  "achievements_sort_rarest": "Rarest",
   "achievements_progress": "{badges} badges · {trophies} trophies",
   "achievements_hero_count": "{count}/{available} earned",
   "achievements_empty_short": "No awards yet",

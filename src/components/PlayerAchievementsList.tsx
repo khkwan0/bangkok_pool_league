@@ -1,5 +1,5 @@
 import React from 'react'
-import {Modal, Pressable, ScrollView, View as RNView} from 'react-native'
+import {Modal, Pressable, ScrollView, Text as RNText, useColorScheme, View as RNView} from 'react-native'
 import {ThemedText as Text} from '@/components/ThemedText'
 import MCI from '@expo/vector-icons/MaterialCommunityIcons'
 import {useTranslation} from 'react-i18next'
@@ -146,15 +146,25 @@ export default function PlayerAchievementsList({
 }) {
   const {t, i18n} = useTranslation()
   const [selected, setSelected] = React.useState<AchievementGroup | null>(null)
-  const [sortMode, setSortMode] = React.useState<'default' | 'newest'>(
+  const [sortMode, setSortMode] = React.useState<'default' | 'newest' | 'rarest'>(
     'newest',
   )
   const lang = i18n.language || 'en'
+  const isDark = useColorScheme() === 'dark'
+  const sortLabelColor = textColor ?? (isDark ? '#F8FAFC' : '#0F172A')
 
   const unlockedSorted = React.useMemo(() => {
     if (!data) return []
     const groups = groupAchievements(data.unlocked)
-    if (sortMode !== 'newest') return groups
+    if (sortMode === 'default') return groups
+    if (sortMode === 'rarest') {
+      const rate = (group: AchievementGroup) => {
+        const players = group.item.playerCount || 0
+        if (players <= 0) return 1
+        return (group.item.unlockedPlayers ?? 0) / players
+      }
+      return [...groups].sort((a, b) => rate(a) - rate(b))
+    }
     return [...groups].sort((a, b) => {
       const aTime = a.awardedAts[0] ? new Date(a.awardedAts[0]).getTime() : 0
       const bTime = b.awardedAts[0] ? new Date(b.awardedAts[0]).getTime() : 0
@@ -237,6 +247,7 @@ export default function PlayerAchievementsList({
               {(
                 [
                   ['newest', t('achievements_sort_newest')],
+                  ['rarest', t('achievements_sort_rarest')],
                   ['default', t('achievements_sort_default')],
                 ] as const
               ).map(([mode, label]) => {
@@ -252,15 +263,15 @@ export default function PlayerAchievementsList({
                         ? 'rgba(234,179,8,0.2)'
                         : 'transparent',
                     }}>
-                    <Text
+                    <RNText
                       style={{
                         fontSize: 11,
                         fontWeight: '600',
-                        color: textColor,
-                        opacity: active ? 1 : 0.55,
+                        color: active ? (isDark ? '#FDE68A' : '#854D0E') : sortLabelColor,
+                        opacity: active ? 1 : isDark ? 0.85 : 0.7,
                       }}>
                       {label}
-                    </Text>
+                    </RNText>
                   </Pressable>
                 )
               })}

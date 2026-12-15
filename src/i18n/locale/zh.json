@@ -506,6 +506,7 @@
   "achievements_percent": "{percent}% 的球员已获得",
   "achievements_earned_on": "获得日期",
   "achievements_sort_newest": "最新",
+  "achievements_sort_rarest": "最稀有",
   "achievements_progress": "{badges} 枚徽章 · {trophies} 座奖杯",
   "achievements_hero_count": "已获得 {count}/{available}",
   "achievements_empty_short": "暂无奖项",
