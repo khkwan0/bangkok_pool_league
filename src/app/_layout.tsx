@@ -12,6 +12,7 @@ import {useAdaptiveOrientationLock} from '@/hooks/useAdaptiveOrientationLock'
 import '@/i18n'
 import {
   ensureAppWideChannel,
+  galleryMentionBatchId,
   getSupportTicketIdFromRemoteMessage,
   isAdminSupportTicketRemoteMessage,
   isSupportTicketRemoteMessage,
@@ -75,6 +76,32 @@ if (sentryDsn) {
     replaysOnErrorSampleRate: 0,
     integrations: sentryIntegrations,
   })
+}
+
+let lastGalleryMention: {batchId: string; at: number} | null = null
+
+function openTaggedGalleryPost(
+  router: {push: (href: any) => void},
+  batchId: string,
+) {
+  const now = Date.now()
+  if (
+    lastGalleryMention &&
+    lastGalleryMention.batchId === batchId &&
+    now - lastGalleryMention.at < 2000
+  ) {
+    return
+  }
+  lastGalleryMention = {batchId, at: now}
+  // Feed first, then the post, so Back returns to Community and then the
+  // rest of the app. RootTabsAnchor keeps the tab bar under Community.
+  router.push('/community')
+  setTimeout(() => {
+    router.push({
+      pathname: '/community/post/[batchId]',
+      params: {batchId},
+    })
+  }, 300)
 }
 
 function StartupGates() {
@@ -178,6 +205,13 @@ function RootLayout() {
             }
           }
 
+          if (galleryMentionBatchId(remoteMessage)) {
+            setTimeout(() => {
+              handleNotificationNavigation(remoteMessage)
+            }, 500)
+            return
+          }
+
           const senderId = remoteMessage?.data?.senderId || null
           if (senderId) {
             setTimeout(() => {
@@ -225,6 +259,13 @@ function RootLayout() {
             }
           }
 
+          if (galleryMentionBatchId(remoteMessage)) {
+            setTimeout(() => {
+              handleNotificationNavigation(remoteMessage)
+            }, 1000)
+            return
+          }
+
           const senderId = remoteMessage?.data?.senderId || null
           if (senderId) {
             setTimeout(() => {
@@ -245,7 +286,20 @@ function RootLayout() {
           console.error('Error getting initial notification:', error)
         })
 
-      return unsubscribe
+      const responseSub = Notifications.addNotificationResponseReceivedListener(
+        response => {
+          const data = response.notification.request.content.data
+          if (!data || typeof data !== 'object') return
+          const message = {data: data as Record<string, unknown>}
+          if (!galleryMentionBatchId(message)) return
+          handleNotificationNavigation(message)
+        },
+      )
+
+      return () => {
+        unsubscribe()
+        responseSub.remove()
+      }
     }
   }, [])
 
@@ -318,6 +372,12 @@ function RootLayout() {
             router.push('/(tabs)/(index)' as any)
             return
           }
+          const mentionBatch = galleryMentionBatchId(remoteMessage)
+          if (mentionBatch) {
+            openTaggedGalleryPost(router, mentionBatch)
+            return
+          }
+
           if (
             claimType === 'player_claim' ||
             claimType === 'player_claim_resolved'

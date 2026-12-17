@@ -41,6 +41,7 @@ export type GalleryPost = {
   commentCount: number
   previewComments: GalleryComment[]
   caption: string | null
+  viewCount: number
 }
 
 export function isGalleryReaction(value: string): boolean {
@@ -191,6 +192,7 @@ export function normalizePost(raw: unknown): GalleryPost | null {
       : [],
     reactions,
     commentCount: Number(row.commentCount) || 0,
+    viewCount: Math.max(0, Number(row.viewCount) || 0),
     previewComments: Array.isArray(row.previewComments)
       ? row.previewComments
           .map(normalizeComment)

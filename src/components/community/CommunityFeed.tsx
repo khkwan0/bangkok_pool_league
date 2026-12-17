@@ -5,6 +5,7 @@ import {useFeedPalette} from '@/components/community/feedPalette'
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useNetwork} from '@/hooks/useNetwork'
 import {parseGalleryPage, type GalleryPost} from '@/lib/communityGallery'
+import {reportGalleryViews} from '@/lib/reportGalleryViews'
 import {leagueRequestHeaders} from '@/lib/leagueRequest'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {useFocusEffect, useRouter} from 'expo-router'
@@ -23,10 +24,17 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 const COLUMN_MAX = 480
+const VIEWABILITY_CONFIG = {itemVisiblePercentThreshold: 60}
 
 type MediaAuth = {base: string; headers: Record<string, string>}
 
-export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
+export default function CommunityFeed({
+  postedBatch,
+  tag,
+}: {
+  postedBatch?: string
+  tag?: string
+}) {
   const {t} = useTranslation()
   const router = useRouter()
   const palette = useFeedPalette()
@@ -56,6 +64,30 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
   const [done, setDone] = useState(false)
   const [commentsBatchId, setCommentsBatchId] = useState<string | null>(null)
   const [media, setMedia] = useState<MediaAuth>({base: '', headers: {}})
+  const onViewableItemsChanged = useRef(
+    ({viewableItems}: {viewableItems: Array<{item?: GalleryPost; isViewable?: boolean}>}) => {
+      const ids = viewableItems
+        .filter(entry => entry.isViewable && entry.item?.batchId)
+        .map(entry => entry.item!.batchId)
+      if (ids.length === 0) return
+      void reportGalleryViews(ids).then(counts => {
+        const updates = Object.keys(counts)
+        if (updates.length === 0) return
+        setPosts(current => {
+          let changed = false
+          const next = current.map(post => {
+            const count = counts[post.batchId]
+            if (count == null || count === post.viewCount) return post
+            changed = true
+            return {...post, viewCount: count}
+          })
+          if (!changed) return current
+          postsRef.current = next
+          return next
+        })
+      })
+    },
+  ).current
 
   useFocusEffect(
     useCallback(() => {
@@ -96,9 +128,10 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
       loadingRef.current = true
       try {
         const before = reset ? null : cursorRef.current
-        const endpoint = before
-          ? `gallery?limit=8&before=${encodeURIComponent(before)}`
-          : 'gallery?limit=8'
+        const params = new URLSearchParams({limit: '8'})
+        if (before) params.set('before', before)
+        if (tag) params.set('tag', tag)
+        const endpoint = `gallery?${params}`
         const json = await getRef.current(endpoint)
         if (token !== genRef.current) return
         const page = parseGalleryPage(json)
@@ -152,7 +185,7 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
     return () => {
       cancelled = true
     }
-  }, [postedBatch])
+  }, [postedBatch, tag])
 
   const patchPost = useCallback(
     (batchId: string, patch: (post: GalleryPost) => GalleryPost) => {
@@ -196,7 +229,10 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
             accessibilityRole="button"
             accessibilityLabel={t('back')}
             hitSlop={12}
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) router.back()
+              else router.replace('/(tabs)' as any)
+            }}
             style={styles.backBtn}>
             <Ionicons name="chevron-back" size={26} color={palette.text} />
           </Pressable>
@@ -210,7 +246,7 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
         </View>
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, {color: palette.text}]} numberOfLines={1}>
-            {t('community')}
+            {tag ? `#${tag}` : t('community')}
           </Text>
         </View>
         <View style={styles.headerRight} />
@@ -222,6 +258,8 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
         keyExtractor={item => item.batchId}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        viewabilityConfig={VIEWABILITY_CONFIG}
+        onViewableItemsChanged={onViewableItemsChanged}
         onEndReachedThreshold={1.2}
         onEndReached={() => {
           if (postsRef.current.length === 0) return
@@ -268,7 +306,7 @@ export default function CommunityFeed({postedBatch}: {postedBatch?: string}) {
               </>
             ) : (
               <Text style={[styles.emptyText, {color: palette.secondary}]}>
-                {t('community_empty')}
+                {tag ? t('community_tag_empty', {tag}) : t('community_empty')}
               </Text>
             )}
           </View>

@@ -374,6 +374,22 @@ export default function TabLayout() {
     getLanguage()
   }, [])
 
+  // The tag notification is written from the language stored on the player.
+  // A choice made before login only lives on the device until this upload.
+  React.useEffect(() => {
+    const playerId = state.user?.id
+    if (!playerId) return
+    let cancelled = false
+    void (async () => {
+      const lang = await AsyncStorage.getItem('language')
+      if (!lang || cancelled || state.user?.language === lang) return
+      await accountRef.current.SaveLanguage(lang)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [state.user?.id, state.user?.language])
+
   // Fetch message threads on app startup if user is logged in
   React.useEffect(() => {
     async function fetchInitialThreads() {

@@ -14,6 +14,7 @@ const ROOT_STACK_OVERLAY_PREFIXES = [
   '/player',
   '/Completed',
   '/Messages',
+  '/community',
 ] as const
 
 export const TABS_ROUTE_NAME = '(tabs)'

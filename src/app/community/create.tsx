@@ -1,4 +1,13 @@
+import {MentionSuggestions} from '@/components/community/MentionSuggestions'
 import {useFeedPalette} from '@/components/community/feedPalette'
+import {useNetwork} from '@/hooks/useNetwork'
+import {
+  insertMention,
+  mentionsStillInCaption,
+  parseMentionTargets,
+  type MentionTarget,
+  activeMentionQuery,
+} from '@/lib/mentions'
 import {
   newShareBatchId,
   saveShareCaption,
@@ -11,7 +20,7 @@ import {Image} from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import {useRouter} from 'expo-router'
 import {useVideoPlayer, VideoView} from 'expo-video'
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {
   ActivityIndicator,
@@ -59,13 +68,84 @@ export default function CommunityCreateScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = useFeedPalette()
+  const {Get} = useNetwork()
+  const getRef = useRef(Get)
+  getRef.current = Get
   const [items, setItems] = useState<DraftMedia[]>([])
   const [caption, setCaption] = useState('')
+  const [mentions, setMentions] = useState<MentionTarget[]>([])
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  const [mentionTargets, setMentionTargets] = useState<MentionTarget[]>([])
+  const [mentionLoading, setMentionLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const batchRef = useRef<string | null>(null)
   const uploadedRef = useRef<Set<string>>(new Set())
   const savingRef = useRef(false)
+  const cursorRef = useRef(0)
+  const captionRef = useRef(caption)
+  captionRef.current = caption
+  const mentionRequestRef = useRef(0)
+  const choosingRef = useRef(false)
+  const [selection, setSelection] = useState<
+    {start: number; end: number} | undefined
+  >(undefined)
+
+  useEffect(() => {
+    if (!mentionQuery) {
+      setMentionTargets([])
+      setMentionLoading(false)
+      return
+    }
+    const requestId = ++mentionRequestRef.current
+    setMentionLoading(true)
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const json = await getRef.current(
+            `gallery/mentions?q=${encodeURIComponent(mentionQuery)}`,
+          )
+          if (requestId !== mentionRequestRef.current) return
+          setMentionTargets(parseMentionTargets(json))
+        } catch {
+          if (requestId === mentionRequestRef.current) setMentionTargets([])
+        } finally {
+          if (requestId === mentionRequestRef.current) setMentionLoading(false)
+        }
+      })()
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [mentionQuery])
+
+  function syncMention(value: string, cursor: number) {
+    cursorRef.current = cursor
+    if (choosingRef.current) return
+    setMentionQuery(activeMentionQuery(value, cursor)?.query ?? null)
+  }
+
+  function chooseMention(target: MentionTarget) {
+    const next = insertMention(
+      captionRef.current,
+      cursorRef.current,
+      target.name,
+      CAPTION_MAX,
+    )
+    if (!next) return
+    choosingRef.current = true
+    setCaption(next.text)
+    setMentions(current =>
+      current.some(item => item.kind === target.kind && item.id === target.id)
+        ? current
+        : [...current, target],
+    )
+    setMentionQuery(null)
+    setMentionTargets([])
+    cursorRef.current = next.cursor
+    setSelection({start: next.cursor, end: next.cursor})
+    setTimeout(() => {
+      choosingRef.current = false
+    }, 120)
+  }
 
   const promptSignIn = () => {
     Alert.alert(t('community_sign_in_post'), undefined, [
@@ -159,7 +239,14 @@ export default function CommunityCreateScreen() {
         return
       }
       if (text) {
-        const saved = await saveShareCaption(batchId, text, token)
+        const tagged = mentionsStillInCaption(text, mentions)
+        const saved = await saveShareCaption(
+          batchId,
+          text,
+          token,
+          tagged.playerIds,
+          tagged.teamIds,
+        )
         if (!saved) {
           setFailed(true)
           return
@@ -293,9 +380,27 @@ export default function CommunityCreateScreen() {
 
             <TextInput
               value={caption}
+              selection={selection}
+              onSelectionChange={event => {
+                const next = event.nativeEvent.selection
+                syncMention(captionRef.current, next.end)
+                if (
+                  selection &&
+                  next.start === selection.start &&
+                  next.end === selection.end
+                ) {
+                  setSelection(undefined)
+                }
+              }}
               onChangeText={value => {
+                const next = value.slice(0, CAPTION_MAX)
                 setFailed(false)
-                setCaption(value.slice(0, CAPTION_MAX))
+                setCaption(next)
+                const cursor = Math.min(
+                  next.length,
+                  Math.max(0, cursorRef.current + (next.length - captionRef.current.length)),
+                )
+                syncMention(next, cursor)
               }}
               placeholder={t('community_compose_caption')}
               placeholderTextColor={palette.secondary}
@@ -310,6 +415,16 @@ export default function CommunityCreateScreen() {
                   borderColor: palette.hairline,
                 },
               ]}
+            />
+            <MentionSuggestions
+              targets={mentionTargets}
+              query={mentionQuery}
+              loading={mentionLoading}
+              label={t('community_tag_players')}
+              teamLabel={t('community_mention_team')}
+              searchingLabel={t('community_mention_searching')}
+              emptyLabel={t('community_mention_none')}
+              onSelect={chooseMention}
             />
           </View>
         )}

@@ -1,7 +1,16 @@
 import Button from '@/components/Button'
+import {MentionSuggestions} from '@/components/community/MentionSuggestions'
 import {ThemedText as Text} from '@/components/ThemedText'
 import {ThemedView as View} from '@/components/ThemedView'
 import TextInput from '@/components/TextInput'
+import {useNetwork} from '@/hooks/useNetwork'
+import {
+  activeMentionQuery,
+  insertMention,
+  mentionsStillInCaption,
+  parseMentionTargets,
+  type MentionTarget,
+} from '@/lib/mentions'
 import {
   newShareBatchId,
   saveShareCaption,
@@ -185,6 +194,9 @@ function MediaViewer({
 
 export default function SharedMediaScreen() {
   const {t} = useTranslation()
+  const {Get} = useNetwork()
+  const getRef = useRef(Get)
+  getRef.current = Get
   const {width: windowWidth} = useWindowDimensions()
   const {resolvedSharedPayloads, isResolving, error, clearSharedPayloads} =
     useIncomingShare()
@@ -193,6 +205,18 @@ export default function SharedMediaScreen() {
   const [draft, setDraft] = useState<SharedMedia[]>([])
   const [failed, setFailed] = useState<SharedMedia[]>([])
   const [caption, setCaption] = useState('')
+  const [mentions, setMentions] = useState<MentionTarget[]>([])
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  const [mentionTargets, setMentionTargets] = useState<MentionTarget[]>([])
+  const [mentionLoading, setMentionLoading] = useState(false)
+  const cursorRef = useRef(0)
+  const captionRef = useRef(caption)
+  captionRef.current = caption
+  const mentionRequestRef = useRef(0)
+  const choosingRef = useRef(false)
+  const [selection, setSelection] = useState<{start: number; end: number} | undefined>(
+    undefined,
+  )
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const saving = useRef(false)
   const uploaded = useRef(false)
@@ -278,7 +302,14 @@ export default function SharedMediaScreen() {
         return
       }
       setPhase('saving')
-      const savedCaption = await saveShareCaption(batchId, text, token)
+      const tagged = mentionsStillInCaption(text, mentions)
+      const savedCaption = await saveShareCaption(
+        batchId,
+        text,
+        token,
+        tagged.playerIds,
+        tagged.teamIds,
+      )
       if (!savedCaption) {
         setPhase('save_failed')
         return
@@ -340,15 +371,66 @@ export default function SharedMediaScreen() {
   }, [])
 
   useEffect(() => {
-    if (keyboardHeight <= 0) return
+    if (!mentionQuery) {
+      setMentionTargets([])
+      setMentionLoading(false)
+      return
+    }
+    const requestId = ++mentionRequestRef.current
+    setMentionLoading(true)
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const json = await getRef.current(
+            `gallery/mentions?q=${encodeURIComponent(mentionQuery)}`,
+          )
+          if (requestId !== mentionRequestRef.current) return
+          setMentionTargets(parseMentionTargets(json))
+        } catch {
+          if (requestId === mentionRequestRef.current) setMentionTargets([])
+        } finally {
+          if (requestId === mentionRequestRef.current) setMentionLoading(false)
+        }
+      })()
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [mentionQuery])
+
+  function syncMention(value: string, cursor: number) {
+    cursorRef.current = cursor
+    if (choosingRef.current) return
+    setMentionQuery(activeMentionQuery(value, cursor)?.query ?? null)
+  }
+
+  function chooseMention(target: MentionTarget) {
+    const next = insertMention(captionRef.current, cursorRef.current, target.name, CAPTION_MAX)
+    if (!next) return
+    choosingRef.current = true
+    setCaption(next.text)
+    setMentions(current =>
+      current.some(item => item.kind === target.kind && item.id === target.id)
+        ? current
+        : [...current, target],
+    )
+    setMentionQuery(null)
+    setMentionTargets([])
+    cursorRef.current = next.cursor
+    setSelection({start: next.cursor, end: next.cursor})
+    setTimeout(() => {
+      choosingRef.current = false
+    }, 120)
+  }
+
+  useEffect(() => {
+    if (keyboardHeight <= 0 && !mentionQuery) return
     const frame = requestAnimationFrame(() => {
       scrollRef.current?.scrollTo({
-        y: Math.max(captionY.current - 12, 0),
+        y: Math.max(captionY.current + (mentionQuery ? 72 : -12), 0),
         animated: true,
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [keyboardHeight])
+  }, [keyboardHeight, mentionQuery])
 
   const items = draft.length > 0 ? draft : failed
   const pending = failed.length > 0 ? failed : draft
@@ -400,7 +482,27 @@ export default function SharedMediaScreen() {
               <TextInput
                 placeholder={t('shared_media_caption')}
                 value={caption}
-                onChangeText={value => setCaption(value.slice(0, CAPTION_MAX))}
+                selection={selection}
+                onSelectionChange={event => {
+                  const next = event.nativeEvent.selection
+                  syncMention(captionRef.current, next.end)
+                  if (
+                    selection &&
+                    next.start === selection.start &&
+                    next.end === selection.end
+                  ) {
+                    setSelection(undefined)
+                  }
+                }}
+                onChangeText={value => {
+                  const next = value.slice(0, CAPTION_MAX)
+                  setCaption(next)
+                  const cursor = Math.min(
+                    next.length,
+                    Math.max(0, cursorRef.current + (next.length - captionRef.current.length)),
+                  )
+                  syncMention(next, cursor)
+                }}
                 multiline
                 editable
                 onFocus={() => {
@@ -413,6 +515,16 @@ export default function SharedMediaScreen() {
                 }}
                 textAlignVertical="top"
                 style={{minHeight: 96}}
+              />
+              <MentionSuggestions
+                targets={mentionTargets}
+                query={mentionQuery}
+                loading={mentionLoading}
+                label={t('community_tag_players')}
+                teamLabel={t('community_mention_team')}
+                searchingLabel={t('community_mention_searching')}
+                emptyLabel={t('community_mention_none')}
+                onSelect={chooseMention}
               />
             </View>
           ) : null}

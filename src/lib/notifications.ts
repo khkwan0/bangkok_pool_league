@@ -143,6 +143,17 @@ export async function dismissAnnouncementNotifications() {
   }
 }
 
+const GALLERY_BATCH_ID = /^[A-Za-z0-9_-]{8,80}$/
+
+export function galleryMentionBatchId(remoteMessage: {
+  data?: Record<string, unknown> | null
+}): string | null {
+  if (remoteMessage?.data?.type !== 'gallery_mention') return null
+  const raw = remoteMessage.data.batchId
+  if (typeof raw !== 'string' || !GALLERY_BATCH_ID.test(raw)) return null
+  return raw
+}
+
 export function isSupportTicketRemoteMessage(remoteMessage: {
   data?: Record<string, unknown> | null
 }): boolean {

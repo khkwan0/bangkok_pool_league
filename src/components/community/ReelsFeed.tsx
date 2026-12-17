@@ -3,6 +3,7 @@ import {ReelItem, type MediaAuth, type ReelEntry} from '@/components/community/R
 import {useLeagueContext} from '@/context/LeagueContext'
 import {useNetwork} from '@/hooks/useNetwork'
 import {parseGalleryPage, type GalleryPost} from '@/lib/communityGallery'
+import {reportGalleryViews} from '@/lib/reportGalleryViews'
 import {leagueRequestHeaders} from '@/lib/leagueRequest'
 import {Ionicons} from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -194,6 +195,19 @@ export default function ReelsFeed() {
     },
     [],
   )
+
+  useEffect(() => {
+    const reel = reels[activeIndex]
+    if (!reel) return
+    const batchId = reel.post.batchId
+    void reportGalleryViews([batchId]).then(counts => {
+      const count = counts[batchId]
+      if (count == null) return
+      patchPost(batchId, current =>
+        current.viewCount === count ? current : {...current, viewCount: count},
+      )
+    })
+  }, [activeIndex, patchPost, reels])
 
   const removePost = useCallback((batchId: string) => {
     setPosts(current => {

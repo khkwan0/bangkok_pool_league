@@ -1,3 +1,4 @@
+import {CaptionText} from '@/components/community/CaptionText'
 import {useFeedPalette} from '@/components/community/feedPalette'
 import config from '@/config'
 import {useNetwork} from '@/hooks/useNetwork'
@@ -1068,6 +1069,17 @@ function CommunityPostInner({
             color={liked ? palette.heart : palette.icon}
           />
         </Pressable>
+        <Text
+          accessibilityLabel={
+            (post.viewCount ?? 0) === 1
+              ? t('community_views_one')
+              : t('community_views_other', {count: post.viewCount ?? 0})
+          }
+          style={{color: palette.secondary, fontSize: 13, fontVariant: ['tabular-nums']}}>
+          {(post.viewCount ?? 0) === 1
+            ? t('community_views_one')
+            : t('community_views_other', {count: post.viewCount ?? 0})}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('community_comment')}
@@ -1118,12 +1130,12 @@ function CommunityPostInner({
           </Text>
         ) : null}
         {post.caption ? (
-          <Text
-            style={[styles.caption, {color: palette.text}]}
-            numberOfLines={captionOpen || !longCaption ? undefined : 2}>
-            <Text style={styles.name}>{name} </Text>
-            {post.caption}
-          </Text>
+          <View style={captionOpen || !longCaption ? null : styles.captionClip}>
+            <Text style={[styles.caption, {color: palette.text}]}>
+              <Text style={styles.name}>{name} </Text>
+              <CaptionText text={post.caption} />
+            </Text>
+          </View>
         ) : null}
         {longCaption && !captionOpen ? (
           <Text
@@ -1178,6 +1190,7 @@ const styles = StyleSheet.create({
   likes: {fontSize: 14, fontWeight: '600', marginTop: 4},
   otherReactions: {fontSize: 13, marginTop: 2},
   caption: {fontSize: 14, lineHeight: 19, marginTop: 2},
+  captionClip: {maxHeight: 38, overflow: 'hidden'},
   more: {fontSize: 14, marginTop: 2},
   time: {fontSize: 11, marginTop: 6},
   grid: {

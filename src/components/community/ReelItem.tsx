@@ -1,3 +1,4 @@
+import {CaptionText} from '@/components/community/CaptionText'
 import config from '@/config'
 import {useNetwork} from '@/hooks/useNetwork'
 import {
@@ -134,6 +135,7 @@ function ReelItemComponent({
 
   const [pausedByUser, setPausedByUser] = useState(false)
   const [captionExpanded, setCaptionExpanded] = useState(false)
+  const [captionOverflow, setCaptionOverflow] = useState(false)
   const busyRef = useRef(false)
   const lastTapRef = useRef(0)
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -383,18 +385,25 @@ function ReelItemComponent({
 
       {/* Right-side vertical action rail */}
       <View style={[styles.actionRail, {bottom: overlayBottom + 6}]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('community_like')}
-          onPress={() => void toggleReaction(GALLERY_HEART)}
-          style={styles.actionButton}>
-          <Ionicons
-            name={likedByMe ? 'heart' : 'heart-outline'}
-            size={30}
-            color={likedByMe ? '#FF3040' : '#FFFFFF'}
-          />
-          <Text style={styles.actionCount}>{totalReactions}</Text>
-        </Pressable>
+        <View style={styles.likeCluster}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('community_like')}
+            onPress={() => void toggleReaction(GALLERY_HEART)}
+            style={styles.actionButton}>
+            <Ionicons
+              name={likedByMe ? 'heart' : 'heart-outline'}
+              size={30}
+              color={likedByMe ? '#FF3040' : '#FFFFFF'}
+            />
+            <Text style={styles.actionCount}>{totalReactions}</Text>
+          </Pressable>
+          <Text style={[styles.actionCount, styles.viewCount]}>
+            {(post.viewCount ?? 0) === 1
+              ? t('community_views_one')
+              : t('community_views_other', {count: post.viewCount ?? 0})}
+          </Text>
+        </View>
 
         <Pressable
           accessibilityRole="button"
@@ -448,16 +457,23 @@ function ReelItemComponent({
         </Pressable>
 
         {post.caption ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setCaptionExpanded(prev => !prev)}
-            style={styles.captionWrap}>
-            <Text
-              style={styles.captionText}
-              numberOfLines={captionExpanded ? undefined : 2}>
-              {post.caption}
-            </Text>
-          </Pressable>
+          <View style={styles.captionWrap}>
+            <View style={captionExpanded ? null : styles.captionClip}>
+              <Text
+                style={styles.captionText}
+                onTextLayout={event => {
+                  const overflow = event.nativeEvent.lines.length > 2
+                  setCaptionOverflow(current => (current === overflow ? current : overflow))
+                }}>
+                <CaptionText text={post.caption} />
+              </Text>
+            </View>
+            {captionOverflow && !captionExpanded ? (
+              <Text style={styles.timeLabel} onPress={() => setCaptionExpanded(true)}>
+                {t('more')}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
       </View>
 
@@ -523,6 +539,10 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: {width: 0, height: 1},
   },
+  likeCluster: {
+    alignItems: 'center',
+    gap: 4,
+  },
   actionCount: {
     color: '#FFFFFF',
     fontSize: 12,
@@ -530,6 +550,10 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.55)',
     textShadowOffset: {width: 0, height: 1},
     textShadowRadius: 3,
+  },
+  viewCount: {
+    maxWidth: 72,
+    textAlign: 'center',
   },
   bottomMeta: {
     position: 'absolute',
@@ -577,6 +601,10 @@ const styles = StyleSheet.create({
   },
   captionWrap: {
     marginTop: 8,
+  },
+  captionClip: {
+    maxHeight: 38,
+    overflow: 'hidden',
   },
   captionText: {
     color: '#FFFFFF',

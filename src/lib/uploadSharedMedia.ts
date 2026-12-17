@@ -176,6 +176,8 @@ export async function saveShareCaption(
   batchId: string,
   caption: string,
   token: string,
+  mentions: number[] = [],
+  teamMentions: number[] = [],
 ): Promise<boolean> {
   const response = await fetch(
     `${await apiBase()}/gallery/${encodeURIComponent(batchId)}/caption`,
@@ -186,7 +188,7 @@ export async function saveShareCaption(
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({body: caption}),
+      body: JSON.stringify({body: caption, mentions, teamMentions}),
     },
   )
   if (!response.ok) {
