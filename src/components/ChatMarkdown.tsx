@@ -194,6 +194,37 @@ function createColoredSpanRules(
   }
 }
 
+const ALIGN_DIV_RE =
+  /^<div align="(left|center|right)">\s*([\s\S]*?)\s*<\/div>$/i
+
+function stylesWithAlign(
+  styles: Record<string, object>,
+  align: 'left' | 'center' | 'right',
+) {
+  const textAlign = {textAlign: align, width: '100%' as const}
+  const next: Record<string, object> = {...styles}
+  for (const key of [
+    'body',
+    'text',
+    'textgroup',
+    'paragraph',
+    'heading1',
+    'heading2',
+    'heading3',
+    'heading4',
+    'heading5',
+    'heading6',
+    'strong',
+    'em',
+    'link',
+  ]) {
+    if (next[key]) {
+      next[key] = {...next[key], ...textAlign}
+    }
+  }
+  return next
+}
+
 const COLUMN_MIN_WIDTH = 108
 const COLUMN_MAX_WIDTH = 160
 
@@ -471,10 +502,32 @@ export function ChatMarkdown({content, textColor}: ChatMarkdownProps) {
     [columnWidth],
   )
 
-  const renderRules = React.useMemo(
-    () => ({
+  const alignRulesRef = React.useRef<Record<string, MarkdownRule>>({})
+
+  const renderRules = React.useMemo(() => {
+    const spanRules = createColoredSpanRules(handleImagePress, resolveImageUrl)
+    return {
       ...defaultRenderRules,
-      ...createColoredSpanRules(handleImagePress, resolveImageUrl),
+      ...spanRules,
+      html_block: (node: {key: string; content?: string}) => {
+        const content = node.content?.trim() ?? ''
+        const match = content.match(ALIGN_DIV_RE)
+        if (match) {
+          const align = match[1].toLowerCase() as 'left' | 'center' | 'right'
+          return (
+            <View key={node.key} style={{width: '100%'}}>
+              <Markdown
+                markdownit={markdownItInstance}
+                style={stylesWithAlign(markdownStyles, align)}
+                rules={alignRulesRef.current}
+                mergeStyle>
+                {match[2] ?? ''}
+              </Markdown>
+            </View>
+          )
+        }
+        return spanRules.html_block(node, null, null, {})
+      },
       image: (
         node: {key: string; attributes?: {src?: string; alt?: string}},
         _children: React.ReactNode,
@@ -500,9 +553,10 @@ export function ChatMarkdown({content, textColor}: ChatMarkdownProps) {
         )
       },
       ...tableRules,
-    }),
-    [tableRules, handleImagePress, resolveImageUrl],
-  )
+    }
+  }, [tableRules, handleImagePress, resolveImageUrl, markdownStyles])
+
+  alignRulesRef.current = renderRules
 
   if (!normalizedContent.trim()) {
     return null
