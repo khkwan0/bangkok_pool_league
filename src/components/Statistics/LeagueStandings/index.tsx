@@ -12,8 +12,8 @@ import type {DivisionData, Team} from '@/types'
 import {Ionicons} from '@expo/vector-icons'
 import {LinearGradient} from 'expo-linear-gradient'
 import {usePathname, useRouter} from 'expo-router'
-import {useNavigation} from 'expo-router/react-navigation'
-import React, {useState} from 'react'
+import {useNavigation, useTheme} from 'expo-router/react-navigation'
+import React, {useRef, useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {
   ActivityIndicator,
@@ -370,6 +370,9 @@ export default function LeagueStandings({
   const {scope} = useStatsScope()
   const [standings, setStandings] = useState<DivisionData[]>([])
   const [ready, setReady] = useState(false)
+  const [selectedDivision, setSelectedDivision] = useState<string | null>(null)
+  const listRef = useRef<FlatList<DivisionData>>(null)
+  const {colors} = useTheme()
   const {seasons, seasonId, setSeasonId, pastSeasonId} =
     useLeagueSeasonSelection()
   const [loadedSeasonId, setLoadedSeasonId] = useState<number | null>(null)
@@ -405,6 +408,43 @@ export default function LeagueStandings({
       })
   }, [pastSeasonId, scope])
 
+  React.useEffect(() => {
+    if (standings.length === 0) {
+      setSelectedDivision(null)
+      return
+    }
+    setSelectedDivision(current =>
+      current && standings.some(row => row.division === current)
+        ? current
+        : standings[0].division,
+    )
+  }, [standings])
+
+  const scrollToDivision = React.useCallback(
+    (division: string) => {
+      const index = standings.findIndex(row => row.division === division)
+      if (index < 0) return
+      setSelectedDivision(division)
+      listRef.current?.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0,
+      })
+    },
+    [standings],
+  )
+
+  const onViewableItemsChanged = React.useRef(
+    ({viewableItems}: {viewableItems: {item?: DivisionData}[]}) => {
+      const division = viewableItems[0]?.item?.division
+      if (division) setSelectedDivision(division)
+    },
+  ).current
+
+  const viewabilityConfig = React.useRef({
+    itemVisiblePercentThreshold: 10,
+  }).current
+
   if (!ready) {
     return (
       <View
@@ -421,6 +461,7 @@ export default function LeagueStandings({
 
   const list = (
     <FlatList
+      ref={listRef}
       style={{
         flex: 1,
         backgroundColor: pageBg,
@@ -430,9 +471,58 @@ export default function LeagueStandings({
       data={standings}
       keyExtractor={item => item.division}
       renderItem={({item}) => <DivisionStandings data={item} />}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={viewabilityConfig}
+      onScrollToIndexFailed={info => {
+        listRef.current?.scrollToOffset({
+          offset: info.averageItemLength * info.index,
+          animated: true,
+        })
+        setTimeout(() => {
+          listRef.current?.scrollToIndex({
+            index: info.index,
+            animated: true,
+            viewPosition: 0,
+          })
+        }, 80)
+      }}
       ListHeaderComponent={
         <View style={{paddingHorizontal: 16, paddingTop: 4}}>
           <StatsScopeChips hideBoth />
+          {standings.length > 0 ? (
+            <View className="mb-3">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {standings.map(row => {
+                  const active = selectedDivision === row.division
+                  return (
+                    <Pressable
+                      key={row.division}
+                      onPress={() => scrollToDivision(row.division)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        marginRight: 8,
+                        backgroundColor: active
+                          ? colors.primary
+                          : colors.background,
+                        borderWidth: 1,
+                        borderColor: active ? colors.primary : '#8884',
+                      }}>
+                      <Text
+                        style={{
+                          color: active ? '#fff' : colors.text,
+                          fontWeight: active ? '700' : '500',
+                          fontSize: 13,
+                        }}>
+                        {row.division}
+                      </Text>
+                    </Pressable>
+                  )
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
           <MiniSeasonChips
             seasons={seasons}
             seasonId={seasonId}
